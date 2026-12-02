@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>乾旱逆境雙菌種競爭反應擴散模擬器 | Drought Stress Bacterial Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- KaTeX LaTeX 數學公式渲染引擎 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, { delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}] });"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#0b0f17',
+              panel: '#121826',
+              border: '#1f293d',
+              accent: '#38bdf8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+
+    /* 培養皿玻璃質感外框 */
+    .petri-dish-wrapper {
+      position: relative;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.06), rgba(15, 23, 42, 0.9) 75%);
+      box-shadow:
+        0 0 0 2px rgba(148, 163, 184, 0.22),
+        0 0 0 6px rgba(15, 23, 42, 0.85),
+        0 0 0 7px rgba(56, 189, 248, 0.15),
+        inset 0 0 24px rgba(0, 0, 0, 0.85),
+        0 18px 40px -10px rgba(0, 0, 0, 0.85);
+      transition: box-shadow 0.25s ease;
+    }
+
+    .petri-dish-wrapper:hover {
+      box-shadow:
+        0 0 0 2px rgba(56, 189, 248, 0.45),
+        0 0 0 6px rgba(15, 23, 42, 0.85),
+        0 0 0 7px rgba(56, 189, 248, 0.25),
+        inset 0 0 24px rgba(0, 0, 0, 0.85),
+        0 20px 45px -10px rgba(0, 0, 0, 0.9);
+    }
+
+    .petri-canvas {
+      border-radius: 9999px;
+      image-rendering: auto;
+      cursor: crosshair;
+      display: block;
+    }
+
+    /* 自訂滑桿樣式 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 14px;
+      width: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      margin-top: -4.5px;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+      background: #7dd3fc;
+    }
+
+    /* 捲軸美化 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1f293d;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- 頂部導覽列 -->
+  <header class="border-b border-lab-border bg-lab-panel/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 via-amber-500/20 to-sky-500/20 border border-sky-400/30 flex items-center justify-center shadow-inner">
+          <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="9.5" cy="10" r="2.2" fill="#34d399" fill-opacity="0.45" />
+            <circle cx="14.5" cy="13.5" r="2.8" fill="#fbbf24" fill-opacity="0.45" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100">
+              乾旱逆境雙菌種競爭模擬器
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20">
+              B. subtilis vs. S. aureus · Cahn-Hilliard PDE
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            枯草桿菌與金黃色葡萄球菌於水活性／乾旱逆境下之生長、孢子休眠、相分離與空間競爭
+          </p>
+        </div>
+      </div>
+
+      <!-- 時間與狀態指示器 -->
+      <div class="flex items-center gap-2 sm:gap-4">
+        <div class="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-lab-border font-mono text-xs">
+          <div>
+            <span class="text-slate-500 mr-1">狀態</span>
+            <span id="statStatus" class="text-amber-400 font-semibold">已暫停</span>
+          </div>
+          <div class="h-3.5 w-[1px] bg-slate-800"></div>
+          <div>
+            <span class="text-slate-500 mr-1">STEP</span>
+            <span id="statStep" class="text-slate-100 font-semibold">0</span>
+          </div>
+          <div class="h-3.5 w-[1px] bg-slate-800"></div>
+          <div>
+            <span class="text-slate-500 mr-1">TIME t =</span>
+            <span id="statTime" class="text-sky-400 font-semibold">0.0</span>
+          </div>
+          <div class="h-3.5 w-[1px] bg-slate-800 hidden md:block"></div>
+          <div class="hidden md:block">
+            <span class="text-slate-500 mr-1">FPS</span>
+            <span id="statFps" class="text-emerald-400 font-semibold">60</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主工作區 -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
+
+    <!-- 左側/中央：視覺化主舞台 (8 cols) -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+
+      <!-- 播放與模式控制列 -->
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <!-- 播放控制按鈕群 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnPlayPause" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-md shadow-emerald-500/20">
+            <svg id="iconPlay" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="iconPause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="textPlayPause">開始模擬</span>
+          </button>
+
+          <button id="btnStep" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition" title="單步前進 (10 steps)">
+            <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 4 15 12 5 20 5 4"></polygon>
+              <line x1="19" y1="5" x2="19" y2="19"></line>
+            </svg>
+            <span>單步 (+10)</span>
+          </button>
+
+          <button id="btnSeedBoth" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition" title="在培養皿中隨機對照播種兩種菌">
+            <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            <span>隨機混合播種</span>
+          </button>
+
+          <button id="btnClear" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700/80 hover:border-rose-800/60 text-xs sm:text-sm font-medium transition" title="清空菌落並補滿營養鹽，回到初始暫停狀態">
+            <svg class="w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            </svg>
+            <span>清空培養皿</span>
+          </button>
+        </div>
+
+        <!-- 模擬速度與視覺模式切換 -->
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-slate-900/90 px-2.5 py-1.5 rounded-xl border border-lab-border">
+            <span class="text-xs text-slate-400">速度</span>
+            <select id="selectSpeed" class="bg-transparent text-xs font-mono text-sky-400 font-semibold focus:outline-none cursor-pointer">
+              <option value="1" class="bg-slate-900">1 step/f</option>
+              <option value="4" class="bg-slate-900">4 steps/f</option>
+              <option value="8" selected class="bg-slate-900">8 steps/f</option>
+              <option value="16" class="bg-slate-900">16 steps/f</option>
+              <option value="30" class="bg-slate-900">30 steps/f</option>
+            </select>
+          </div>
+
+          <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-lab-border text-xs">
+            <button id="modeSpecies" class="px-2.5 py-1 rounded-lg font-medium transition bg-sky-500/20 text-sky-300 border border-sky-500/30">
+              雙菌種分色圖
+            </button>
+            <button id="modeInferno" class="px-2.5 py-1 rounded-lg font-medium transition text-slate-400 hover:text-slate-200">
+              總生物量密度圖
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 接種菌種選擇列 -->
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-300 flex items-center gap-1.5 mr-1">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            目前接種畫筆菌種：
+          </span>
+
+          <button id="btnSelectBs" class="species-btn inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-sm transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+            <span>枯草桿菌 (B. subtilis)</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-950/80 text-emerald-300/90">鞭毛擴散·可產孢子</span>
+          </button>
+
+          <button id="btnSelectSa" class="species-btn inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+            <span>金黃色葡萄球菌 (S. aureus)</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900/90 text-amber-300/90">緊密聚集·耐低水活性</span>
+          </button>
+        </div>
+
+        <div class="text-[11px] text-slate-400 font-mono">
+          點擊或拖曳培養皿放置所選菌種（同種菌合併計算）
+        </div>
+      </div>
+
+      <!-- 雙培養皿主畫布區 -->
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 place-items-center">
+
+          <!-- 左培養皿：雙菌種生物量 Biomass -->
+          <div class="w-full flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-2.5 px-1 gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                <h2 class="text-sm font-semibold text-slate-100">
+                  雙菌種空間分布 <span class="font-mono text-xs text-slate-400">b_Bs + b_Sa</span>
+                </h2>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px] font-mono">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                  枯草 <strong id="badgeBsTotal">0.0</strong>
+                </span>
+                <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                  金葡 <strong id="badgeSaTotal">0.0</strong>
+                </span>
+              </div>
+            </div>
+
+            <!-- 培養皿本體 -->
+            <div class="petri-dish-wrapper p-2.5 sm:p-3 w-full max-w-[340px] aspect-square flex items-center justify-center">
+              <canvas id="canvasBiomass" class="petri-canvas w-full h-full"></canvas>
+              <div id="emptyDishHint" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6">
+                <div class="px-3 py-1.5 rounded-xl bg-slate-950/85 border border-slate-700/80 text-xs text-slate-300 shadow-lg">
+                  培養皿目前為空（已暫停）<br/>
+                  <span class="text-[11px] text-sky-400">請選擇上方菌種並點擊畫布接種</span>
+                </div>
+              </div>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm text-[10px] font-mono text-slate-300 whitespace-nowrap shadow">
+                總量 <span id="badgeTotalB" class="text-sky-400 font-semibold">0.0</span> · 峰值 <span id="badgeMaxB" class="text-amber-400 font-semibold">0.00</span>
+              </div>
+            </div>
+
+            <!-- 雙菌種圖例 / Inferno Colorbar -->
+            <div id="legendSpecies" class="w-full max-w-[320px] mt-3.5 flex flex-col gap-1">
+              <div class="grid grid-cols-2 gap-2 text-[11px]">
+                <div class="flex items-center gap-2 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-emerald-500/25">
+                  <span class="w-3 h-3 rounded-full bg-gradient-to-tr from-teal-600 to-emerald-300 shrink-0"></span>
+                  <span class="text-emerald-200 truncate">枯草桿菌 (青綠)</span>
+                </div>
+                <div class="flex items-center gap-2 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-amber-500/25">
+                  <span class="w-3 h-3 rounded-full bg-gradient-to-tr from-orange-600 to-amber-300 shrink-0"></span>
+                  <span class="text-amber-200 truncate">金黃色葡萄球菌 (金橘)</span>
+                </div>
+              </div>
+            </div>
+            <div id="legendInferno" class="w-full max-w-[320px] mt-3.5 hidden flex-col gap-1">
+              <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #000004, #1b0c41, #4a0c6b, #781c6d, #a52c60, #cf4446, #ed6925, #fb9b06, #f7d13d, #fcffa4);"></div>
+              <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                <span>0.00 (無菌)</span>
+                <span>0.50</span>
+                <span>1.00 (飽和 K)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右培養皿：微環境場 (營養鹽 / 局部 pH / 局部含氧量) -->
+          <div class="w-full flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-2.5 px-1 gap-2">
+              <div class="flex items-center gap-1.5">
+                <span id="rightDishDot" class="w-2.5 h-2.5 rounded-full bg-teal-400 shadow-[0_0_8px_#2dd4bf]"></span>
+                <h2 id="rightDishTitle" class="text-sm font-semibold text-slate-100">
+                  營養鹽濃度 <span class="font-mono text-xs text-slate-400">c(x,y,t)</span>
+                </h2>
+              </div>
+              <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-lab-border text-[11px]">
+                <button id="envViewNutrient" class="env-view-btn px-2 py-0.5 rounded-md font-medium transition bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                  營養 c
+                </button>
+                <button id="envViewPH" class="env-view-btn px-2 py-0.5 rounded-md font-medium transition text-slate-400 hover:text-slate-200">
+                  酸鹼 pH
+                </button>
+                <button id="envViewO2" class="env-view-btn px-2 py-0.5 rounded-md font-medium transition text-slate-400 hover:text-slate-200">
+                  含氧 O₂
+                </button>
+              </div>
+            </div>
+
+            <!-- 培養皿本體 -->
+            <div class="petri-dish-wrapper p-2.5 sm:p-3 w-full max-w-[340px] aspect-square flex items-center justify-center">
+              <canvas id="canvasNutrient" class="petri-canvas w-full h-full"></canvas>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm text-[10px] font-mono text-slate-300 whitespace-nowrap shadow">
+                No-Flux 圓形邊界 · R = 70
+              </div>
+            </div>
+
+            <!-- 右培養皿動態 Colorbar 圖例 -->
+            <div class="w-full max-w-[320px] mt-3.5 flex flex-col gap-1">
+              <div id="legendNutrient">
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #440154, #482878, #3e4989, #31688e, #26828e, #1f9e89, #35b779, #6ece58, #b5de2b, #fde725);"></div>
+                <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                  <span>0.00 (耗盡)</span>
+                  <span>0.25</span>
+                  <span>0.50</span>
+                  <span>0.75</span>
+                  <span>1.00 (飽和)</span>
+                </div>
+              </div>
+              <div id="legendPH" class="hidden">
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6);"></div>
+                <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                  <span>4.0 (強酸)</span>
+                  <span>5.5</span>
+                  <span>7.0 (中性)</span>
+                  <span>8.5</span>
+                  <span>10.0 (強鹼)</span>
+                </div>
+              </div>
+              <div id="legendO2" class="hidden">
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #090d16, #1e3a8a, #0284c7, #38bdf8, #e0f2fe);"></div>
+                <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                  <span>0% (缺氧)</span>
+                  <span>25%</span>
+                  <span>50%</span>
+                  <span>75%</span>
+                  <span>100% (飽和)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 互動提示與游標探針資訊列 -->
+        <div class="mt-5 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3 text-slate-400">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+              <span>按住滑鼠/手指拖曳可<strong class="text-slate-200 font-medium">連續畫線接種同種菌</strong></span>
+            </span>
+            <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-800">
+              <span class="text-[11px] text-slate-400">畫筆粗細</span>
+              <input id="paramBrush" type="range" min="1.0" max="6.0" step="0.5" value="2.4" class="w-16" />
+              <span id="valBrush" class="font-mono text-[11px] text-sky-400 font-semibold">2.4</span>
+            </div>
+          </div>
+          <div id="probeReadout" class="font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
+            游標探針：將滑鼠移至培養皿內檢視局部數值
+          </div>
+        </div>
+      </div>
+
+      <!-- 演化時間軸快照列 -->
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-semibold text-slate-100">時間演化快照序列 (Snapshots)</h3>
+            <span class="text-[11px] text-slate-400">自動每 200 steps 擷取</span>
+          </div>
+          <button id="btnCaptureSnapshot" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
+            + 手動擷取目前畫面
+          </button>
+        </div>
+
+        <div id="snapshotsContainer" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
+          <div class="col-span-full text-center py-4 text-xs text-slate-500 font-mono">
+            尚未開始模擬，接種並啟動後將自動記錄演化快照
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 右側：即時遙測數據與乾旱環境控制面板 (4 cols) -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+
+      <!-- 即時雙菌種競爭遙測統計與趨勢圖 -->
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold text-slate-100">雙菌種競爭遙測 (Telemetry)</h3>
+          <span id="droughtStatusPill" class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+            濕潤對照 (H=88%)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <div class="bg-slate-900/90 border border-emerald-500/25 rounded-xl p-2.5">
+            <div class="text-[10px] text-emerald-300/90">枯草桿菌總量</div>
+            <div id="metricBsBiomass" class="font-mono text-sm font-bold text-emerald-400 mt-0.5">0.0</div>
+            <div id="metricBsState" class="text-[9px] font-mono text-slate-400 mt-0.5">營養態活躍</div>
+          </div>
+          <div class="bg-slate-900/90 border border-amber-500/25 rounded-xl p-2.5">
+            <div class="text-[10px] text-amber-300/90">金黃色葡萄球菌</div>
+            <div id="metricSaBiomass" class="font-mono text-sm font-bold text-amber-400 mt-0.5">0.0</div>
+            <div id="metricSaState" class="text-[9px] font-mono text-slate-400 mt-0.5">滲透調節活躍</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">平均營養濃度 c̄</div>
+            <div id="metricMeanNutrient" class="font-mono text-sm font-bold text-teal-400 mt-0.5">1.000</div>
+            <div id="metricCoverage" class="text-[9px] font-mono text-sky-400 mt-0.5">覆蓋 0.0%</div>
+          </div>
+        </div>
+
+        <!-- 雙菌種生物量與營養鹽趨勢折線圖 -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-400 mb-1 px-1">
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>枯草桿菌</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>金黃色葡萄球菌</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-400"></span>平均營養鹽</span>
+          </div>
+          <canvas id="canvasChart" class="w-full h-24 block"></canvas>
+        </div>
+      </div>
+
+      <!-- 乾旱逆境程度打包選擇 ＋ 外部環境變數滑桿 -->
+      <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 shadow-lg flex-1 flex flex-col justify-between space-y-4">
+        <div class="space-y-4">
+
+          <!-- 乾旱逆境程度打包選擇區 -->
+          <div class="p-3 rounded-xl bg-amber-950/20 border border-amber-500/30 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-amber-500/20 pb-1.5">
+              <span class="text-amber-300 font-semibold text-xs flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                1. 乾旱逆境程度打包設定
+              </span>
+              <span class="text-[10px] font-mono text-amber-400/80">Drought Presets</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="droughtWet" class="drought-btn text-left p-2 rounded-xl border transition bg-sky-500/20 text-sky-200 border-sky-500/50">
+                <div class="text-xs font-semibold">① 濕潤對照組</div>
+                <div class="text-[10px] font-mono text-sky-300/80 mt-0.5">H=88% · Dc=0.35</div>
+              </button>
+              <button id="droughtMild" class="drought-btn text-left p-2 rounded-xl border transition bg-slate-800/90 hover:bg-slate-700/80 text-slate-300 border-slate-700">
+                <div class="text-xs font-semibold">② 輕度乾旱逆境</div>
+                <div class="text-[10px] font-mono text-slate-400 mt-0.5">H=62% · Dc=0.22</div>
+              </button>
+              <button id="droughtModerate" class="drought-btn text-left p-2 rounded-xl border transition bg-slate-800/90 hover:bg-slate-700/80 text-slate-300 border-slate-700">
+                <div class="text-xs font-semibold">③ 中度乾旱逆境</div>
+                <div class="text-[10px] font-mono text-slate-400 mt-0.5">H=42% · Dc=0.12</div>
+              </button>
+              <button id="droughtSevere" class="drought-btn text-left p-2 rounded-xl border transition bg-slate-800/90 hover:bg-slate-700/80 text-slate-300 border-slate-700">
+                <div class="text-xs font-semibold">④ 重度極端乾旱</div>
+                <div class="text-[10px] font-mono text-slate-400 mt-0.5">H=22% · Dc=0.05</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 外部環境變數滑桿（溫、濕、酸鹼、含氧、基質擴散與補充） -->
+          <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80 space-y-3 text-xs">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+              <span class="text-sky-300 font-semibold flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                2. 外部環境變數即時控制
+              </span>
+              <span class="text-[10px] font-mono text-slate-400">Environment Sliders</span>
+            </div>
+
+            <!-- 環境濕度 H (乾旱核心指標) -->
+            <div>
+              <div class="flex justify-between mb-1">
+                <label for="paramEnvH" class="text-amber-200 font-medium">環境相對濕度 / 水活性指標 $H$</label>
+                <span id="valEnvH" class="font-mono text-amber-300 font-bold">88%</span>
+              </div>
+              <input id="paramEnvH" type="range" min="10" max="100" step="1" value="88" class="w-full" />
+            </div>
+
+            <!-- 環境溫度 T & 環境基準 pH_env -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="paramEnvT" class="text-slate-200">環境溫度 $T$</label>
+                  <span id="valEnvT" class="font-mono text-sky-300 font-semibold">36.0°C</span>
+                </div>
+                <input id="paramEnvT" type="range" min="10" max="55" step="0.5" value="36.0" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="paramEnvPH" class="text-slate-200">環境基準 $\text{pH}_{\text{env}}$</label>
+                  <span id="valEnvPH" class="font-mono text-sky-300 font-semibold">7.1</span>
+                </div>
+                <input id="paramEnvPH" type="range" min="3.5" max="10.0" step="0.1" value="7.1" class="w-full" />
+              </div>
+            </div>
+
+            <!-- 環境含氧 O2 & 基質營養擴散 Dc -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="paramEnvO2" class="text-slate-200">環境含氧 $O_2$</label>
+                  <span id="valEnvO2" class="font-mono text-sky-300 font-semibold">21%</span>
+                </div>
+                <input id="paramEnvO2" type="range" min="0" max="100" step="1" value="21" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="paramDc" class="text-slate-200">基質營養擴散 $D_c$</label>
+                  <span id="valDc" class="font-mono text-sky-300 font-semibold">0.350</span>
+                </div>
+                <input id="paramDc" type="range" min="0.02" max="0.80" step="0.01" value="0.35" class="w-full" />
+              </div>
+            </div>
+
+            <!-- 基質營養補充率 s -->
+            <div>
+              <div class="flex justify-between mb-1">
+                <label for="paramS" class="text-slate-200">基質營養補充率 $s$</label>
+                <span id="valS" class="font-mono text-sky-300 font-semibold">0.0010</span>
+              </div>
+              <input id="paramS" type="range" min="0.0000" max="0.0050" step="0.0002" value="0.0010" class="w-full" />
+            </div>
+          </div>
+
+          <!-- 內建雙菌種生理參數比較與即時適應度面板（唯讀顯示） -->
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 text-[11px]">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+              <span class="text-slate-200 font-semibold">3. 內建雙菌種生理參數與即時適應度</span>
+              <span class="text-[10px] font-mono text-slate-400">Fixed Traits</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <!-- 枯草桿菌卡片 -->
+              <div class="p-2 rounded-lg bg-emerald-950/20 border border-emerald-500/25 space-y-1 font-mono text-[10px]">
+                <div class="font-sans font-semibold text-emerald-300 text-[11px]">枯草桿菌 (B. subtilis)</div>
+                <div class="text-slate-300">最適: 35°C · pH 7.0 · O₂ 21%</div>
+                <div class="text-slate-300">最適濕度: 88% (σ_H=16%)</div>
+                <div class="text-slate-300">Db=0.032 · χ=0.14 · M=0.06</div>
+                <div class="pt-1 border-t border-emerald-500/20 flex justify-between text-emerald-300">
+                  <span>即時適應度 E:</span>
+                  <strong id="fitBsDisplay">1.00</strong>
+                </div>
+              </div>
+
+              <!-- 金黃色葡萄球菌卡片 -->
+              <div class="p-2 rounded-lg bg-amber-950/20 border border-amber-500/25 space-y-1 font-mono text-[10px]">
+                <div class="font-sans font-semibold text-amber-300 text-[11px]">金黃色葡萄球菌 (S. aureus)</div>
+                <div class="text-slate-300">最適: 37°C · pH 7.2 · O₂ 18%</div>
+                <div class="text-slate-300">最適濕度: 80% (σ_H=34%)</div>
+                <div class="text-slate-300">Db=0.018 · χ=0.28 · M=0.075</div>
+                <div class="pt-1 border-t border-amber-500/20 flex justify-between text-amber-300">
+                  <span>即時適應度 E:</span>
+                  <strong id="fitSaDisplay">0.98</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 可摺疊 LaTeX 數學模型方程式參考卡片 -->
+        <details class="pt-3 border-t border-slate-800/80 group">
+          <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-200 hover:text-sky-400 transition select-none">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 19h16M4 5h16M9 5l6 14M15 5L9 19"/>
+              </svg>
+              雙菌種乾旱逆境反應擴散 PDE 模型
+            </span>
+            <span class="text-[10px] font-mono text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="mt-2.5 bg-slate-950/85 border border-slate-800/90 rounded-xl p-3 text-[11px] text-slate-200 space-y-2.5 overflow-x-auto">
+            <div>
+              <div class="text-sky-400 font-semibold mb-1">1. 菌種 $k \in \{\text{Bs}, \text{Sa}\}$ 獨立雙組分相分離與排斥演化：</div>
+              $$\frac{\partial b_k}{\partial t} = D_{b,k}^{\text{eff}}\nabla^2 b_k - \nabla \cdot \left[b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \left(\chi_k \nabla \tilde{b}_k - \chi_{\text{rep}} \nabla \tilde{b}_{\text{other}}\right)\right] + \nabla \cdot \left(M_{\text{ch},k} \frac{b_k}{K} \nabla \mu_{\text{ch},k}\right) + \mu_k(c) E_k b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ (1 + \sigma_\eta\sqrt{\Delta t}\eta_k) - d_k b_k$$
+            </div>
+            <div class="border-t border-slate-800/70 pt-2">
+              <div class="text-amber-400 font-semibold mb-1">2. 各自獨立 Cahn-Hilliard 化學勢與異種排斥交叉項：</div>
+              $$\mu_{\text{ch},k} = \underbrace{2\phi_k(1-\phi_k)(1-2\phi_k)}_{\text{各自雙井自由能}} - \underbrace{\kappa_{\text{ch},k}\nabla^2\phi_k}_{\text{各自相界表面張力}} + \underbrace{\beta_{\text{rep}}\,\phi_{\text{other}}}_{\text{異種菌排斥項}}, \qquad \phi_k = \frac{b_k}{K}$$
+            </div>
+          </div>
+        </details>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 乾旱逆境雙菌種競爭反應擴散模擬器
+     * - 獨立雙組分 Cahn-Hilliard 相分離通量 + 異種菌排斥交互作用 (Cross-Repulsion)
+     * - 菌種 0：枯草桿菌 (Bacillus subtilis)
+     * - 菌種 1：金黃色葡萄球菌 (Staphylococcus aureus)
+     * - 同種菌合併計算，不依筆劃分群
+     * - 初始狀態：培養皿為空且處於暫停狀態
+     * ============================================================================
+     */
+
+    const N = 160;
+    const SIZE = N * N;
+    const R = 70;
+    const dx = 1.0;
+    const invDx = 1.0 / dx;
+    const invDx2 = 1.0 / (dx * dx);
+    const dt = 0.15;
+    const sqrtDt = Math.sqrt(dt);
+    const K = 1.0;
+    const NUM_SPECIES = 2; // 0: 枯草桿菌, 1: 金黃色葡萄球菌
+
+    // 異種菌接觸排斥係數（防止兩種菌在交界處融合成單一相，形成清晰領地邊界）
+    const BETA_REP = 0.28;      // Flory-Huggins 異種排斥自由能係數
+    const CHI_CROSS = 0.08;     // 異種空間排斥趨化係數
+
+    const D_PH = 0.22;
+    const BETA_BUF = 0.008;
+    const D_O2 = 0.30;
+    const Q_O2 = 0.85;
+    const K_LA = 0.015;
+
+    // 兩種細菌的內建文獻生理屬性（含各自獨立的 Cahn-Hilliard 相分離參數 M_ch 與 kappa_ch）
+    const SPECIES_PROFILES = [
+      {
+        id: 'bs',
+        name: '枯草桿菌',
+        latin: 'Bacillus subtilis',
+        optT: 35.0,
+        sigT_hot: 6.5,
+        sigT_cold: 8.5,
+        optPH: 7.0,
+        sigPH: 1.0,
+        alphaPH: 0.006,        // 蛋白分解微產鹼
+        optO2: 21.0,
+        sigO2: 14.0,           // 好氧需求較高
+        optH: 88.0,
+        sigH: 16.0,            // 營養細胞對乾燥較敏感
+        sporeThresholdH: 52.0, // 低於 52% 啟動內生孢子休眠保護
+        Db: 0.032,             // 具周生鞭毛與表面活性素，濕潤時擴散快
+        chi: 0.14,             // 趨化聚集強度
+        M_ch: 0.060,           // Cahn-Hilliard 相分離遷移率
+        kappa_ch: 0.70,        // 相界表面張力
+        mu_max: 0.044,         // 濕潤條件下倍增較快
+        Kc: 0.18,
+        q: 2.30,
+        sigma_eta: 0.45,
+        baseDeathRate: 0.014
+      },
+      {
+        id: 'sa',
+        name: '金黃色葡萄球菌',
+        latin: 'Staphylococcus aureus',
+        optT: 37.0,
+        sigT_hot: 6.0,
+        sigT_cold: 9.0,
+        optPH: 7.2,
+        sigPH: 1.2,
+        alphaPH: -0.012,       // 糖酵解產有機酸使局部酸化
+        optO2: 18.0,
+        sigO2: 28.0,           // 兼性厭氧，低氧耐受度高
+        optH: 80.0,
+        sigH: 34.0,            // 累積脯胺酸與甜菜鹼，極耐低水活性/乾旱
+        sporeThresholdH: -1,   // 無內生孢子
+        Db: 0.018,             // 無鞭毛，靠分裂推擠擴散
+        chi: 0.28,             // 葡萄串狀緊密聚集
+        M_ch: 0.075,           // 較強的相分離凝聚遷移率
+        kappa_ch: 0.55,        // 緊密團塊表面張力
+        mu_max: 0.036,         // 穩健生長
+        Kc: 0.22,
+        q: 2.60,
+        sigma_eta: 0.40,
+        baseDeathRate: 0.010
+      }
+    ];
+
+    // 四種乾旱逆境打包設定
+    const DROUGHT_PRESETS = {
+      wet: {
+        label: '濕潤對照 (H=88%)',
+        envH: 88,
+        Dc: 0.35,
+        s: 0.0010,
+        envT: 36.0,
+        envPH: 7.1,
+        envO2: 21
+      },
+      mild: {
+        label: '輕度乾旱 (H=62%)',
+        envH: 62,
+        Dc: 0.22,
+        s: 0.0007,
+        envT: 36.5,
+        envPH: 7.1,
+        envO2: 21
+      },
+      moderate: {
+        label: '中度乾旱 (H=42%)',
+        envH: 42,
+        Dc: 0.12,
+        s: 0.0004,
+        envT: 37.0,
+        envPH: 7.1,
+        envO2: 21
+      },
+      severe: {
+        label: '重度極端乾旱 (H=22%)',
+        envH: 22,
+        Dc: 0.05,
+        s: 0.0001,
+        envT: 38.0,
+        envPH: 7.1,
+        envO2: 21
+      }
+    };
+
+    // 環境變數（皆可透過外部滑桿微調）
+    let envParams = {
+      envH: 88,
+      envT: 36.0,
+      envPH: 7.1,
+      envO2: 21,
+      Dc: 0.35,
+      s: 0.0010
+    };
+
+    // 預計算培養皿遮罩與各向同性有限體積介面
+    const mask = new Uint8Array(SIZE);
+    const dishIndices = [];
+    const nUp = new Int32Array(SIZE);
+    const nDown = new Int32Array(SIZE);
+    const nLeft = new Int32Array(SIZE);
+    const nRight = new Int32Array(SIZE);
+
+    const edgeA = [];
+    const edgeB = [];
+    const edgeWeight = [];
+    let dishCellCount = 0;
+
+    (function initDomain() {
+      const half = N >> 1;
+      const rSq = R * R;
+
+      for (let y = 0; y < N; y++) {
+        const dy = y - half;
+        for (let x = 0; x < N; x++) {
+          const dxVal = x - half;
+          const idx = y * N + x;
+          if (dxVal * dxVal + dy * dy <= rSq) {
+            mask[idx] = 1;
+            dishIndices.push(idx);
+            dishCellCount++;
+          } else {
+            mask[idx] = 0;
+          }
+        }
+      }
+
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        const x = idx % N;
+        const y = (idx / N) | 0;
+
+        const upIdx = y > 0 ? idx - N : idx;
+        const downIdx = y < N - 1 ? idx + N : idx;
+        const leftIdx = x > 0 ? idx - 1 : idx;
+        const rightIdx = x < N - 1 ? idx + 1 : idx;
+
+        nUp[idx] = mask[upIdx] ? upIdx : idx;
+        nDown[idx] = mask[downIdx] ? downIdx : idx;
+        nLeft[idx] = mask[leftIdx] ? leftIdx : idx;
+        nRight[idx] = mask[rightIdx] ? rightIdx : idx;
+
+        if (x < N - 1 && mask[idx + 1]) {
+          edgeA.push(idx);
+          edgeB.push(idx + 1);
+          edgeWeight.push(2.0 / 3.0);
+        }
+        if (y < N - 1 && mask[idx + N]) {
+          edgeA.push(idx);
+          edgeB.push(idx + N);
+          edgeWeight.push(2.0 / 3.0);
+        }
+        if (x < N - 1 && y < N - 1 && mask[idx + N + 1]) {
+          edgeA.push(idx);
+          edgeB.push(idx + N + 1);
+          edgeWeight.push(1.0 / 6.0);
+        }
+        if (x > 0 && y < N - 1 && mask[idx + N - 1]) {
+          edgeA.push(idx);
+          edgeB.push(idx + N - 1);
+          edgeWeight.push(1.0 / 6.0);
+        }
+      }
+    })();
+
+    const edgeA_Arr = new Int32Array(edgeA);
+    const edgeB_Arr = new Int32Array(edgeB);
+    const edgeWeight_Arr = new Float32Array(edgeWeight);
+    const numEdges = edgeA_Arr.length;
+
+    // 色表建構
+    function buildColormapLUT(stops) {
+      const lut = new Uint8ClampedArray(256 * 3);
+      for (let i = 0; i < 256; i++) {
+        const t = i / 255;
+        let idx = 0;
+        while (idx < stops.length - 2 && t > stops[idx + 1][0]) idx++;
+        const [t0, c0] = stops[idx];
+        const [t1, c1] = stops[idx + 1];
+        const localT = (t - t0) / (t1 - t0);
+        lut[i * 3]     = Math.round(c0[0] + (c1[0] - c0[0]) * localT);
+        lut[i * 3 + 1] = Math.round(c0[1] + (c1[1] - c0[1]) * localT);
+        lut[i * 3 + 2] = Math.round(c0[2] + (c1[2] - c0[2]) * localT);
+      }
+      return lut;
+    }
+
+    const INFERNO_LUT = buildColormapLUT([
+      [0.00, [0, 0, 4]], [0.13, [27, 12, 65]], [0.25, [74, 12, 107]],
+      [0.38, [120, 28, 109]], [0.50, [165, 44, 96]], [0.63, [207, 68, 70]],
+      [0.75, [237, 105, 37]], [0.88, [251, 155, 6]], [0.95, [247, 209, 61]],
+      [1.00, [252, 255, 164]]
+    ]);
+
+    const VIRIDIS_LUT = buildColormapLUT([
+      [0.00, [68, 1, 84]], [0.13, [72, 40, 120]], [0.25, [62, 73, 137]],
+      [0.38, [49, 104, 142]], [0.50, [38, 130, 142]], [0.63, [31, 158, 137]],
+      [0.75, [53, 183, 121]], [0.88, [110, 206, 88]], [0.95, [181, 222, 43]],
+      [1.00, [253, 231, 37]]
+    ]);
+
+    const PH_LUT = buildColormapLUT([
+      [0.00, [239, 68, 68]], [0.25, [245, 158, 11]], [0.50, [16, 185, 129]],
+      [0.75, [59, 130, 246]], [1.00, [139, 92, 246]]
+    ]);
+
+    const O2_LUT = buildColormapLUT([
+      [0.00, [9, 13, 22]], [0.25, [30, 58, 138]], [0.50, [2, 132, 199]],
+      [0.75, [56, 189, 248]], [1.00, [224, 242, 254]]
+    ]);
+
+    // 雙菌種場陣列（固定 2 個通道：0 = 枯草桿菌, 1 = 金黃色葡萄球菌）
+    let speciesB = [new Float32Array(SIZE), new Float32Array(SIZE)];
+    let nextSpeciesB = [new Float32Array(SIZE), new Float32Array(SIZE)];
+    const totalB = new Float32Array(SIZE);
+
+    let nutrient = new Float32Array(SIZE);
+    let nextNutrient = new Float32Array(SIZE);
+    let localPHField = new Float32Array(SIZE);
+    let nextLocalPHField = new Float32Array(SIZE);
+    let localO2Field = new Float32Array(SIZE);
+    let nextLocalO2Field = new Float32Array(SIZE);
+
+    // 雙菌種各自獨立的空間平滑感知密度、相分數與 Cahn-Hilliard 化學勢緩衝區
+    const sensedSpeciesB = [new Float32Array(SIZE), new Float32Array(SIZE)];
+    const phiSpecies = [new Float32Array(SIZE), new Float32Array(SIZE)];
+    const lapPhiSpecies = [new Float32Array(SIZE), new Float32Array(SIZE)];
+    const chemPotSpecies = [new Float32Array(SIZE), new Float32Array(SIZE)];
+    const edgeFluxBase = new Float32Array(numEdges);
+    const cellOutflow = new Float32Array(SIZE);
+
+    // 初始狀態：無菌且為暫停狀態
+    let stepCount = 0;
+    let isRunning = false;
+    let selectedSpecies = 0; // 0 = 枯草桿菌, 1 = 金黃色葡萄球菌
+    let stepsPerFrame = 8;
+    let renderMode = 'species'; // 'species' | 'inferno'
+    let rightEnvView = 'nutrient';
+    let snapshots = [];
+    let historyTelemetry = [];
+
+    // Box-Muller 常態分佈隨機數
+    let spareGaussian = null;
+    function nextGaussian() {
+      if (spareGaussian !== null) {
+        const val = spareGaussian;
+        spareGaussian = null;
+        return val;
+      }
+      let u = 0, v = 0, s = 0;
+      do {
+        u = Math.random() * 2 - 1;
+        v = Math.random() * 2 - 1;
+        s = u * u + v * v;
+      } while (s >= 1 || s === 0);
+      const mul = Math.sqrt(-2.0 * Math.log(s) / s);
+      spareGaussian = v * mul;
+      return u * mul;
+    }
+
+    // 計算單一菌種的生理適應度與乾旱調節參數
+    function getSpeciesEffectiveParams(spIdx) {
+      const sp = SPECIES_PROFILES[spIdx];
+      const { envT, envH } = envParams;
+
+      const dT = envT - sp.optT;
+      const sigT = dT > 0 ? sp.sigT_hot : sp.sigT_cold;
+      const fT = Math.exp(-(dT * dT) / (2.0 * sigT * sigT));
+
+      const dH = envH - sp.optH;
+      const fH = Math.exp(-(dH * dH) / (2.0 * sp.sigH * sp.sigH));
+
+      // 濕度對運動擴散的影響（乾燥時水膜變薄，鞭毛與表面滑動受阻）
+      const humidityMotility = Math.pow(Math.max(0.05, envH / 85.0), 1.45);
+      let DbEff = sp.Db * humidityMotility;
+      let muEffScale = fT * fH;
+      let deathRate = sp.baseDeathRate * (1.0 - fT * fH);
+      let isDormantSpore = false;
+
+      // 枯草桿菌在重度乾燥下啟動內生孢子休眠機制
+      if (sp.sporeThresholdH > 0 && envH < sp.sporeThresholdH) {
+        isDormantSpore = true;
+        const sporeFactor = Math.max(0.05, (envH / sp.sporeThresholdH) * 0.35);
+        DbEff *= 0.08;
+        muEffScale *= sporeFactor;
+        deathRate *= 0.18;
+      }
+
+      return {
+        fT,
+        fH,
+        fBase: fT * fH,
+        muScale: muEffScale,
+        DbEff,
+        deathRate,
+        isDormantSpore
+      };
+    }
+
+    function computeLocalPHFitness(sp, localPH) {
+      const dPH = localPH - sp.optPH;
+      return Math.exp(-(dPH * dPH) / (2.0 * sp.sigPH * sp.sigPH));
+    }
+
+    function computeLocalO2Fitness(sp, localO2) {
+      const dO2 = localO2 - sp.optO2;
+      return Math.exp(-(dO2 * dO2) / (2.0 * sp.sigO2 * sp.sigO2));
+    }
+
+    // 畫筆接種（同種菌直接疊加至該菌種通道，不分群）
+    let brushSigma = 2.4;
+    const brushSlider = document.getElementById('paramBrush');
+    const brushLabel = document.getElementById('valBrush');
+    brushSlider.addEventListener('input', () => {
+      brushSigma = parseFloat(brushSlider.value);
+      brushLabel.textContent = brushSigma.toFixed(1);
+    });
+
+    function stampSpeciesGaussian(spIdx, cx, cy, sigma, amplitude) {
+      const arr = speciesB[spIdx];
+      const half = N >> 1;
+      const twoSigmaSq = 2 * sigma * sigma;
+      const cutoffSq = twoSigmaSq * 9;
+
+      const minGx = Math.max(0, Math.floor(cx + half - sigma * 3));
+      const maxGx = Math.min(N - 1, Math.ceil(cx + half + sigma * 3));
+      const minGy = Math.max(0, Math.floor(cy + half - sigma * 3));
+      const maxGy = Math.min(N - 1, Math.ceil(cy + half + sigma * 3));
+
+      for (let gy = minGy; gy <= maxGy; gy++) {
+        const y = gy - half;
+        const dy = y - cy;
+        const rowOffset = gy * N;
+        for (let gx = minGx; gx <= maxGx; gx++) {
+          const idx = rowOffset + gx;
+          if (!mask[idx]) continue;
+          const x = gx - half;
+          const dxVal = x - cx;
+          const d2 = dxVal * dxVal + dy * dy;
+          if (d2 < cutoffSq) {
+            const addVal = amplitude * Math.exp(-d2 / twoSigmaSq);
+            arr[idx] = Math.min(K * 1.15, arr[idx] + addVal);
+          }
+        }
+      }
+    }
+
+    function drawSpeciesStroke(spIdx, x0, y0, x1, y1, sigma, amplitude) {
+      const dist = Math.hypot(x1 - x0, y1 - y0);
+      const stepSize = Math.max(0.45, sigma * 0.35);
+      const steps = Math.max(1, Math.ceil(dist / stepSize));
+      const perStampAmp = amplitude * Math.min(1.0, stepSize / (sigma * 0.9));
+
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const px = x0 + (x1 - x0) * t;
+        const py = y0 + (y1 - y0) * t;
+        if (px * px + py * py <= R * R) {
+          stampSpeciesGaussian(spIdx, px, py, sigma, perStampAmp);
+        }
+      }
+      recomputeTotalBiomass();
+    }
+
+    function recomputeTotalBiomass() {
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        totalB[idx] = speciesB[0][idx] + speciesB[1][idx];
+      }
+    }
+
+    // 清空培養皿（回到初始無菌且暫停狀態）
+    function resetToEmptyPausedDish() {
+      speciesB[0].fill(0);
+      speciesB[1].fill(0);
+      nextSpeciesB[0].fill(0);
+      nextSpeciesB[1].fill(0);
+      totalB.fill(0);
+
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        nutrient[idx] = 1.0;
+        localPHField[idx] = envParams.envPH;
+        localO2Field[idx] = envParams.envO2;
+      }
+
+      stepCount = 0;
+      snapshots = [];
+      historyTelemetry = [];
+      setRunningState(false);
+      renderSnapshotsStrip();
+      updateFitnessDisplay();
+      renderAll();
+    }
+
+    // 隨機混合播種雙菌種（方便快速觀察競爭對照）
+    function seedMixedColonies() {
+      speciesB[0].fill(0);
+      speciesB[1].fill(0);
+      totalB.fill(0);
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        nutrient[idx] = 1.0;
+        localPHField[idx] = envParams.envPH;
+        localO2Field[idx] = envParams.envO2;
+      }
+      stepCount = 0;
+      snapshots = [];
+      historyTelemetry = [];
+
+      const maxR = R * 0.78;
+      const maxRSq = maxR * maxR;
+      for (let spIdx = 0; spIdx < NUM_SPECIES; spIdx++) {
+        for (let k = 0; k < 6; k++) {
+          let cx = 0, cy = 0;
+          while (true) {
+            cx = (Math.random() * 2 - 1) * maxR;
+            cy = (Math.random() * 2 - 1) * maxR;
+            if (cx * cx + cy * cy < maxRSq) break;
+          }
+          stampSpeciesGaussian(spIdx, cx, cy, 2.5, 0.24);
+        }
+      }
+      recomputeTotalBiomass();
+      captureSnapshot();
+      recordTelemetry();
+      renderSnapshotsStrip();
+      renderAll();
+    }
+
+    // 核心 PDE 時間步進（完整包含獨立雙組分 Cahn-Hilliard 相分離、異種排斥與乘性隨機雜訊）
+    function stepSimulation() {
+      const { Dc, s, envPH, envO2 } = envParams;
+      const invK = 1.0 / K;
+      const effProps = [getSpeciesEffectiveParams(0), getSpeciesEffectiveParams(1)];
+
+      // 步驟 A：雙菌種各自的擴散 + 局部環境加權乘性隨機 Monod 生長 - 乾旱逆境衰亡
+      for (let spIdx = 0; spIdx < NUM_SPECIES; spIdx++) {
+        const sp = SPECIES_PROFILES[spIdx];
+        const eff = effProps[spIdx];
+        const bCurr = speciesB[spIdx];
+        const bNext = nextSpeciesB[spIdx];
+
+        for (let i = 0; i < dishIndices.length; i++) {
+          const idx = dishIndices[i];
+          const bVal = bCurr[idx];
+          const tb = totalB[idx];
+          const cVal = nutrient[idx];
+
+          const fPH = computeLocalPHFitness(sp, localPHField[idx]);
+          const fO2 = computeLocalO2Fitness(sp, localO2Field[idx]);
+          const localGrowthScale = eff.muScale * fPH * fO2;
+
+          const lapB = (
+            bCurr[nUp[idx]] +
+            bCurr[nDown[idx]] +
+            bCurr[nLeft[idx]] +
+            bCurr[nRight[idx]] -
+            4.0 * bVal
+          ) * invDx2;
+
+          const crowding = tb < K ? (1.0 - tb * invK) : 0.0;
+          const muEff = ((sp.mu_max * cVal) / (sp.Kc + cVal)) * localGrowthScale;
+
+          // 乘性常態分佈生長雜訊 (Euler-Maruyama 縮放 sqrt(dt))
+          let noiseFactor = 1.0;
+          if (bVal > 1e-6 && crowding > 0.0) {
+            noiseFactor = Math.max(0.0, 1.0 + sp.sigma_eta * sqrtDt * nextGaussian());
+          }
+
+          const updated = bVal + dt * (
+            eff.DbEff * lapB +
+            muEff * bVal * crowding * noiseFactor -
+            eff.deathRate * bVal
+          );
+          bNext[idx] = updated > 0.0 ? updated : 0.0;
+        }
+      }
+
+      // 預計算雙菌種各自獨立的空間平滑感知密度 sensedSpeciesB[k] 與相分數 phiSpecies[k] = b_k / K
+      for (let spIdx = 0; spIdx < NUM_SPECIES; spIdx++) {
+        const bCurr = speciesB[spIdx];
+        const sArr = sensedSpeciesB[spIdx];
+        const pArr = phiSpecies[spIdx];
+        for (let i = 0; i < dishIndices.length; i++) {
+          const idx = dishIndices[i];
+          sArr[idx] = 0.5 * bCurr[idx] + 0.125 * (
+            bCurr[nUp[idx]] + bCurr[nDown[idx]] + bCurr[nLeft[idx]] + bCurr[nRight[idx]]
+          );
+          pArr[idx] = Math.min(1.1, bCurr[idx] * invK);
+        }
+      }
+
+      // 預計算雙菌種各自獨立的相分數拉普拉斯算子 lapPhiSpecies[k]
+      for (let spIdx = 0; spIdx < NUM_SPECIES; spIdx++) {
+        const pArr = phiSpecies[spIdx];
+        const lpArr = lapPhiSpecies[spIdx];
+        for (let i = 0; i < dishIndices.length; i++) {
+          const idx = dishIndices[i];
+          lpArr[idx] = (
+            pArr[nUp[idx]] +
+            pArr[nDown[idx]] +
+            pArr[nLeft[idx]] +
+            pArr[nRight[idx]] -
+            4.0 * pArr[idx]
+          ) * invDx2;
+        }
+      }
+
+      // 預計算雙菌種各自獨立的 Cahn-Hilliard 化學勢（含異種菌排斥交叉項 + BETA_REP * phi_other）
+      for (let spIdx = 0; spIdx < NUM_SPECIES; spIdx++) {
+        const sp = SPECIES_PROFILES[spIdx];
+        const otherIdx = 1 - spIdx;
+        const pSelf = phiSpecies[spIdx];
+        const pOther = phiSpecies[otherIdx];
+        const lpSelf = lapPhiSpecies[spIdx];
+        const muArr = chemPotSpecies[spIdx];
+
+        for (let i = 0; i < dishIndices.length; i++) {
+          const idx = dishIndices[i];
+          const phi = pSelf[idx];
+          muArr[idx] =
+            2.0 * phi * (1.0 - phi) * (1.0 - 2.0 * phi) -
+            sp.kappa_ch * lpSelf[idx] +
+            BETA_REP * pOther[idx];
+        }
+      }
+
+      // 步驟 B：守恆型體積填充自我聚集/異種排斥通量 + 獨立 Cahn-Hilliard 相分離通量
+      for (let spIdx = 0; spIdx < NUM_SPECIES; spIdx++) {
+        const sp = SPECIES_PROFILES[spIdx];
+        const eff = effProps[spIdx];
+        const otherIdx = 1 - spIdx;
+
+        const chiSelf = eff.isDormantSpore ? sp.chi * 0.1 : sp.chi;
+        const chiRep = eff.isDormantSpore ? CHI_CROSS * 0.1 : CHI_CROSS;
+        const mChEff = eff.isDormantSpore ? sp.M_ch * 0.1 : sp.M_ch;
+
+        const sSelf = sensedSpeciesB[spIdx];
+        const sOther = sensedSpeciesB[otherIdx];
+        const muSelf = chemPotSpecies[spIdx];
+
+        const bNext = nextSpeciesB[spIdx];
+        cellOutflow.fill(0);
+
+        for (let e = 0; e < numEdges; e++) {
+          const a = edgeA_Arr[e];
+          const b = edgeB_Arr[e];
+          const bFace = 0.5 * (totalB[a] + totalB[b]);
+          const crowdFace = bFace < K ? (1.0 - bFace * invK) : 0.0;
+
+          // 同種正向吸引梯度 - 異種負向排斥梯度
+          const gradSelf = (sSelf[b] - sSelf[a]) * invDx;
+          const gradOther = (sOther[b] - sOther[a]) * invDx;
+          const fAgg = crowdFace * (chiSelf * gradSelf - chiRep * gradOther);
+
+          // 各自獨立的 Cahn-Hilliard 相分離遷移速率 (-M_ch * grad(mu_ch_k))
+          const fCH = mChEff > 1e-6 ? -mChEff * ((muSelf[b] - muSelf[a]) * invDx) : 0.0;
+
+          const fBase = dt * (fAgg + fCH) * edgeWeight_Arr[e];
+          edgeFluxBase[e] = fBase;
+
+          if (fBase > 0.0) cellOutflow[a] += fBase * bNext[a];
+          else if (fBase < 0.0) cellOutflow[b] += (-fBase) * bNext[b];
+        }
+
+        // 迎風有限體積通量更新（使用各自菌種密度，確保完全獨立計算而不透過 totalB 稀釋）
+        for (let e = 0; e < numEdges; e++) {
+          const fBase = edgeFluxBase[e];
+          if (fBase === 0.0) continue;
+          const a = edgeA_Arr[e];
+          const b = edgeB_Arr[e];
+
+          if (fBase > 0.0) {
+            const avail = bNext[a];
+            if (avail > 1e-9) {
+              const outSum = cellOutflow[a];
+              const scale = outSum > 0.35 * avail ? (0.35 * avail) / outSum : 1.0;
+              const dM = Math.min(avail * 0.35, fBase * avail * scale);
+              bNext[a] -= dM;
+              bNext[b] += dM;
+            }
+          } else {
+            const avail = bNext[b];
+            if (avail > 1e-9) {
+              const outSum = cellOutflow[b];
+              const scale = outSum > 0.35 * avail ? (0.35 * avail) / outSum : 1.0;
+              const dM = Math.min(avail * 0.35, (-fBase) * avail * scale);
+              bNext[b] -= dM;
+              bNext[a] += dM;
+            }
+          }
+        }
+      }
+
+      // 步驟 C：更新營養鹽場 c、局部 pH 場（雙菌種反向代謝貢獻）與局部溶氧場 O2
+      const sp0 = SPECIES_PROFILES[0];
+      const sp1 = SPECIES_PROFILES[1];
+      const eff0 = effProps[0];
+      const eff1 = effProps[1];
+
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        const b0 = speciesB[0][idx];
+        const b1 = speciesB[1][idx];
+        const cVal = nutrient[idx];
+        const phVal = localPHField[idx];
+        const o2Val = localO2Field[idx];
+
+        const fPH0 = computeLocalPHFitness(sp0, phVal);
+        const fO2_0 = computeLocalO2Fitness(sp0, o2Val);
+        const mu0 = ((sp0.mu_max * cVal) / (sp0.Kc + cVal)) * eff0.muScale * fPH0 * fO2_0;
+
+        const fPH1 = computeLocalPHFitness(sp1, phVal);
+        const fO2_1 = computeLocalO2Fitness(sp1, o2Val);
+        const mu1 = ((sp1.mu_max * cVal) / (sp1.Kc + cVal)) * eff1.muScale * fPH1 * fO2_1;
+
+        const lapC = (
+          nutrient[nUp[idx]] + nutrient[nDown[idx]] +
+          nutrient[nLeft[idx]] + nutrient[nRight[idx]] - 4.0 * cVal
+        ) * invDx2;
+
+        const lapPH = (
+          localPHField[nUp[idx]] + localPHField[nDown[idx]] +
+          localPHField[nLeft[idx]] + localPHField[nRight[idx]] - 4.0 * phVal
+        ) * invDx2;
+
+        const lapO2 = (
+          localO2Field[nUp[idx]] + localO2Field[nDown[idx]] +
+          localO2Field[nLeft[idx]] + localO2Field[nRight[idx]] - 4.0 * o2Val
+        ) * invDx2;
+
+        // 營養消耗由兩種菌共同決定
+        const nutrientConsumption = sp0.q * mu0 * b0 + sp1.q * mu1 * b1;
+        const updatedC = cVal + dt * (Dc * lapC - nutrientConsumption + s * (1.0 - cVal));
+        nextNutrient[idx] = updatedC > 0.0 ? updatedC : 0.0;
+
+        // 局部 pH 演化（枯草桿菌微產鹼 +0.006，金黃色葡萄球菌產酸 -0.012）
+        const monod0 = (cVal / (sp0.Kc + cVal)) * (eff0.isDormantSpore ? 0.1 : 1.0);
+        const monod1 = (cVal / (sp1.Kc + cVal));
+        const phMetabolism = sp0.alphaPH * monod0 * b0 + sp1.alphaPH * monod1 * b1;
+        const updatedPH = phVal + dt * (D_PH * lapPH + phMetabolism + BETA_BUF * (envPH - phVal));
+        nextLocalPHField[idx] = Math.min(10.0, Math.max(4.0, updatedPH));
+
+        // 局部含氧量 O2 演化
+        const o2Lim = o2Val / (5.0 + o2Val);
+        const respDemand = (monod0 * b0 + monod1 * b1) * o2Lim;
+        const updatedO2 = o2Val + dt * (D_O2 * lapO2 - Q_O2 * respDemand + K_LA * (envO2 - o2Val));
+        nextLocalO2Field[idx] = Math.min(100.0, Math.max(0.0, updatedO2));
+
+        totalB[idx] = nextSpeciesB[0][idx] + nextSpeciesB[1][idx];
+      }
+
+      // 交換雙緩衝指標
+      const tmpB = speciesB; speciesB = nextSpeciesB; nextSpeciesB = tmpB;
+      const tmpN = nutrient; nutrient = nextNutrient; nextNutrient = tmpN;
+      const tmpP = localPHField; localPHField = nextLocalPHField; nextLocalPHField = tmpP;
+      const tmpO = localO2Field; localO2Field = nextLocalO2Field; nextLocalO2Field = tmpO;
+
+      stepCount++;
+
+      if (stepCount % 200 === 0 && snapshots.length < 7) {
+        captureSnapshot();
+        renderSnapshotsStrip();
+      }
+      if (stepCount % 10 === 0) {
+        recordTelemetry();
+      }
+    }
+
+    // 畫布渲染
+    const canvasBiomass = document.getElementById('canvasBiomass');
+    const canvasNutrient = document.getElementById('canvasNutrient');
+    const ctxBiomass = canvasBiomass.getContext('2d');
+    const ctxNutrient = canvasNutrient.getContext('2d');
+
+    const offscreenB = document.createElement('canvas');
+    offscreenB.width = N; offscreenB.height = N;
+    const offCtxB = offscreenB.getContext('2d');
+    const imgDataB = offCtxB.createImageData(N, N);
+
+    const offscreenC = document.createElement('canvas');
+    offscreenC.width = N; offscreenC.height = N;
+    const offCtxC = offscreenC.getContext('2d');
+    const imgDataC = offCtxC.createImageData(N, N);
+
+    function resizeCanvases() {
+      [canvasBiomass, canvasNutrient].forEach(c => {
+        const rect = c.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const size = Math.max(160, Math.round(rect.width * dpr));
+        if (c.width !== size || c.height !== size) {
+          c.width = size;
+          c.height = size;
+        }
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      const dataB = imgDataB.data;
+      const dataC = imgDataC.data;
+
+      let maxB = 0.0;
+      let sumBs = 0.0;
+      let sumSa = 0.0;
+      let sumC = 0.0;
+      let coveredCells = 0;
+
+      for (let y = 0; y < N; y++) {
+        const simY = N - 1 - y;
+        const rowSimOffset = simY * N;
+        const rowImgOffset = y * N;
+
+        for (let x = 0; x < N; x++) {
+          const simIdx = rowSimOffset + x;
+          const pIdx = (rowImgOffset + x) << 2;
+
+          if (!mask[simIdx]) {
+            dataB[pIdx] = 9; dataB[pIdx + 1] = 13; dataB[pIdx + 2] = 22; dataB[pIdx + 3] = 255;
+            dataC[pIdx] = 9; dataC[pIdx + 1] = 13; dataC[pIdx + 2] = 22; dataC[pIdx + 3] = 255;
+            continue;
+          }
+
+          const b0 = speciesB[0][simIdx]; // 枯草桿菌
+          const b1 = speciesB[1][simIdx]; // 金黃色葡萄球菌
+          const bVal = b0 + b1;
+          const cVal = nutrient[simIdx];
+
+          if (bVal > maxB) maxB = bVal;
+          sumBs += b0;
+          sumSa += b1;
+          sumC += cVal;
+          if (bVal > 0.04) coveredCells++;
+
+          if (renderMode === 'inferno') {
+            const normB = Math.min(255, Math.max(0, Math.round((bVal / K) * 255)));
+            const lutIdx = normB * 3;
+            dataB[pIdx]     = INFERNO_LUT[lutIdx];
+            dataB[pIdx + 1] = INFERNO_LUT[lutIdx + 1];
+            dataB[pIdx + 2] = INFERNO_LUT[lutIdx + 2];
+            dataB[pIdx + 3] = 255;
+          } else {
+            // 雙菌種專屬性色彩混合：枯草桿菌 = 青綠 (#10b981 / #6ee7b7)，金黃色葡萄球菌 = 金橘 (#f59e0b / #fde047)
+            if (bVal > 1e-5) {
+              const intensity = Math.min(1.0, Math.pow(bVal / K, 0.72));
+              const w0 = b0 / bVal;
+              const w1 = b1 / bVal;
+
+              const rMix = w0 * 20 + w1 * 255;
+              const gMix = w0 * 235 + w1 * 175;
+              const bMix = w0 * 165 + w1 * 25;
+
+              const scale = 0.18 + 0.88 * intensity;
+              dataB[pIdx]     = Math.min(255, Math.round(rMix * scale));
+              dataB[pIdx + 1] = Math.min(255, Math.round(gMix * scale));
+              dataB[pIdx + 2] = Math.min(255, Math.round(bMix * scale));
+            } else {
+              dataB[pIdx] = 6; dataB[pIdx + 1] = 10; dataB[pIdx + 2] = 18;
+            }
+            dataB[pIdx + 3] = 255;
+          }
+
+          // 右培養皿渲染
+          if (rightEnvView === 'nutrient') {
+            const normC = Math.min(255, Math.max(0, Math.round(cVal * 255)));
+            const cLutIdx = normC * 3;
+            dataC[pIdx]     = VIRIDIS_LUT[cLutIdx];
+            dataC[pIdx + 1] = VIRIDIS_LUT[cLutIdx + 1];
+            dataC[pIdx + 2] = VIRIDIS_LUT[cLutIdx + 2];
+            dataC[pIdx + 3] = 255;
+          } else if (rightEnvView === 'ph') {
+            const normPH = Math.min(255, Math.max(0, Math.round(((localPHField[simIdx] - 4.0) / 6.0) * 255)));
+            const phLutIdx = normPH * 3;
+            dataC[pIdx]     = PH_LUT[phLutIdx];
+            dataC[pIdx + 1] = PH_LUT[phLutIdx + 1];
+            dataC[pIdx + 2] = PH_LUT[phLutIdx + 2];
+            dataC[pIdx + 3] = 255;
+          } else {
+            const normO2 = Math.min(255, Math.max(0, Math.round((localO2Field[simIdx] / 100.0) * 255)));
+            const o2LutIdx = normO2 * 3;
+            dataC[pIdx]     = O2_LUT[o2LutIdx];
+            dataC[pIdx + 1] = O2_LUT[o2LutIdx + 1];
+            dataC[pIdx + 2] = O2_LUT[o2LutIdx + 2];
+            dataC[pIdx + 3] = 255;
+          }
+        }
+      }
+
+      offCtxB.putImageData(imgDataB, 0, 0);
+      offCtxC.putImageData(imgDataC, 0, 0);
+
+      ctxBiomass.imageSmoothingEnabled = true;
+      ctxBiomass.clearRect(0, 0, canvasBiomass.width, canvasBiomass.height);
+      ctxBiomass.drawImage(offscreenB, 0, 0, canvasBiomass.width, canvasBiomass.height);
+
+      ctxNutrient.imageSmoothingEnabled = true;
+      ctxNutrient.clearRect(0, 0, canvasNutrient.width, canvasNutrient.height);
+      ctxNutrient.drawImage(offscreenC, 0, 0, canvasNutrient.width, canvasNutrient.height);
+
+      const sumB = sumBs + sumSa;
+      document.getElementById('emptyDishHint').classList.toggle('hidden', sumB > 0.05);
+
+      document.getElementById('statStep').textContent = stepCount;
+      document.getElementById('statTime').textContent = (stepCount * dt).toFixed(1);
+      document.getElementById('badgeBsTotal').textContent = sumBs.toFixed(1);
+      document.getElementById('badgeSaTotal').textContent = sumSa.toFixed(1);
+      document.getElementById('badgeTotalB').textContent = sumB.toFixed(1);
+      document.getElementById('badgeMaxB').textContent = maxB.toFixed(2);
+
+      document.getElementById('metricBsBiomass').textContent = sumBs.toFixed(1);
+      document.getElementById('metricSaBiomass').textContent = sumSa.toFixed(1);
+      document.getElementById('metricMeanNutrient').textContent = (sumC / dishCellCount).toFixed(3);
+      document.getElementById('metricCoverage').textContent = `覆蓋 ${((coveredCells / dishCellCount) * 100).toFixed(1)}%`;
+    }
+
+    // 快照與遙測折線圖
+    function captureSnapshot() {
+      const thumbB = document.createElement('canvas');
+      thumbB.width = N; thumbB.height = N;
+      thumbB.getContext('2d').putImageData(imgDataB, 0, 0);
+
+      const thumbC = document.createElement('canvas');
+      thumbC.width = N; thumbC.height = N;
+      thumbC.getContext('2d').putImageData(imgDataC, 0, 0);
+
+      snapshots.push({
+        step: stepCount,
+        t: (stepCount * dt).toFixed(1),
+        urlB: thumbB.toDataURL(),
+        urlC: thumbC.toDataURL()
+      });
+    }
+
+    function renderSnapshotsStrip() {
+      const container = document.getElementById('snapshotsContainer');
+      if (snapshots.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-slate-500 font-mono">尚未開始模擬，接種並啟動後將自動記錄演化快照</div>`;
+        return;
+      }
+      container.innerHTML = '';
+      snapshots.forEach(snap => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900/90 border border-slate-800 rounded-xl p-2 flex flex-col items-center gap-1.5';
+        card.innerHTML = `
+          <div class="text-[10px] font-mono text-slate-300 font-semibold">t = ${snap.t}</div>
+          <div class="grid grid-cols-2 gap-1 w-full">
+            <img src="${snap.urlB}" class="w-full aspect-square rounded-full border border-slate-700/80" title="Species t=${snap.t}" />
+            <img src="${snap.urlC}" class="w-full aspect-square rounded-full border border-slate-700/80" title="Environment t=${snap.t}" />
+          </div>
+          <div class="text-[9px] font-mono text-slate-500">step ${snap.step}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function recordTelemetry() {
+      let sumBs = 0, sumSa = 0, sumC = 0;
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        sumBs += speciesB[0][idx];
+        sumSa += speciesB[1][idx];
+        sumC += nutrient[idx];
+      }
+      historyTelemetry.push({
+        bs: sumBs,
+        sa: sumSa,
+        nutrient: sumC / dishCellCount
+      });
+      if (historyTelemetry.length > 160) historyTelemetry.shift();
+      drawTelemetryChart();
+    }
+
+    function drawTelemetryChart() {
+      const canvas = document.getElementById('canvasChart');
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(100, Math.round(rect.width * dpr));
+      const h = Math.max(60, Math.round(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      if (historyTelemetry.length < 2) return;
+
+      const len = historyTelemetry.length;
+      let maxBiomass = 10.0;
+      for (let i = 0; i < len; i++) {
+        maxBiomass = Math.max(maxBiomass, historyTelemetry[i].bs, historyTelemetry[i].sa);
+      }
+
+      // 營養鹽曲線 (Teal)
+      ctx.beginPath();
+      ctx.strokeStyle = '#2dd4bf';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < len; i++) {
+        const px = (i / (len - 1)) * w;
+        const py = h - historyTelemetry[i].nutrient * (h - 8) - 4;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // 枯草桿菌曲線 (Emerald)
+      ctx.beginPath();
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < len; i++) {
+        const px = (i / (len - 1)) * w;
+        const py = h - (historyTelemetry[i].bs / maxBiomass) * (h - 8) - 4;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // 金黃色葡萄球菌曲線 (Amber)
+      ctx.beginPath();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < len; i++) {
+        const px = (i / (len - 1)) * w;
+        const py = h - (historyTelemetry[i].sa / maxBiomass) * (h - 8) - 4;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // UI 更新與適應度顯示
+    function updateFitnessDisplay() {
+      const eff0 = getSpeciesEffectiveParams(0);
+      const eff1 = getSpeciesEffectiveParams(1);
+
+      document.getElementById('fitBsDisplay').textContent = eff0.fBase.toFixed(2);
+      document.getElementById('fitSaDisplay').textContent = eff1.fBase.toFixed(2);
+
+      const bsStateEl = document.getElementById('metricBsState');
+      if (eff0.isDormantSpore) {
+        bsStateEl.textContent = '內生孢子休眠抗旱';
+        bsStateEl.className = 'text-[9px] font-mono text-sky-400 mt-0.5';
+      } else if (eff0.fH < 0.5) {
+        bsStateEl.textContent = '輕中度乾燥受抑';
+        bsStateEl.className = 'text-[9px] font-mono text-rose-400 mt-0.5';
+      } else {
+        bsStateEl.textContent = '營養態活躍擴張';
+        bsStateEl.className = 'text-[9px] font-mono text-emerald-300/80 mt-0.5';
+      }
+
+      const saStateEl = document.getElementById('metricSaState');
+      if (envParams.envH < 30) {
+        saStateEl.textContent = '極端高滲耐受中';
+        saStateEl.className = 'text-[9px] font-mono text-amber-300 mt-0.5';
+      } else {
+        saStateEl.textContent = '滲透調節穩健生長';
+        saStateEl.className = 'text-[9px] font-mono text-amber-300/80 mt-0.5';
+      }
+    }
+
+    function syncSlidersFromEnvParams() {
+      document.getElementById('paramEnvH').value = envParams.envH;
+      document.getElementById('valEnvH').textContent = Math.round(envParams.envH) + '%';
+
+      document.getElementById('paramEnvT').value = envParams.envT;
+      document.getElementById('valEnvT').textContent = envParams.envT.toFixed(1) + '°C';
+
+      document.getElementById('paramEnvPH').value = envParams.envPH;
+      document.getElementById('valEnvPH').textContent = envParams.envPH.toFixed(1);
+
+      document.getElementById('paramEnvO2').value = envParams.envO2;
+      document.getElementById('valEnvO2').textContent = Math.round(envParams.envO2) + '%';
+
+      document.getElementById('paramDc').value = envParams.Dc;
+      document.getElementById('valDc').textContent = envParams.Dc.toFixed(3);
+
+      document.getElementById('paramS').value = envParams.s;
+      document.getElementById('valS').textContent = envParams.s.toFixed(4);
+
+      updateFitnessDisplay();
+    }
+
+    function bindEnvSlider(id, key, valId, decimals, suffix = '') {
+      const el = document.getElementById(id);
+      const label = document.getElementById(valId);
+      el.addEventListener('input', () => {
+        const v = parseFloat(el.value);
+        envParams[key] = v;
+        label.textContent = (decimals === 0 ? Math.round(v) : v.toFixed(decimals)) + suffix;
+        if (key === 'envPH') localPHField.fill(v);
+        if (key === 'envO2') localO2Field.fill(v);
+        if (key === 'envH') {
+          document.getElementById('droughtStatusPill').textContent = `自訂濕度 (H=${Math.round(v)}%)`;
+        }
+        updateFitnessDisplay();
+      });
+    }
+
+    bindEnvSlider('paramEnvH', 'envH', 'valEnvH', 0, '%');
+    bindEnvSlider('paramEnvT', 'envT', 'valEnvT', 1, '°C');
+    bindEnvSlider('paramEnvPH', 'envPH', 'valEnvPH', 1);
+    bindEnvSlider('paramEnvO2', 'envO2', 'valEnvO2', 0, '%');
+    bindEnvSlider('paramDc', 'Dc', 'valDc', 3);
+    bindEnvSlider('paramS', 's', 'valS', 4);
+
+    // 乾旱程度打包按鈕綁定
+    function applyDroughtPreset(presetKey, btnId) {
+      const preset = DROUGHT_PRESETS[presetKey];
+      Object.assign(envParams, {
+        envH: preset.envH,
+        Dc: preset.Dc,
+        s: preset.s,
+        envT: preset.envT,
+        envPH: preset.envPH,
+        envO2: preset.envO2
+      });
+      localPHField.fill(preset.envPH);
+      localO2Field.fill(preset.envO2);
+      syncSlidersFromEnvParams();
+
+      document.getElementById('droughtStatusPill').textContent = preset.label;
+      document.querySelectorAll('.drought-btn').forEach(b => {
+        b.className = 'drought-btn text-left p-2 rounded-xl border transition bg-slate-800/90 hover:bg-slate-700/80 text-slate-300 border-slate-700';
+      });
+      document.getElementById(btnId).className = 'drought-btn text-left p-2 rounded-xl border transition bg-sky-500/20 text-sky-200 border-sky-500/50';
+    }
+
+    document.getElementById('droughtWet').addEventListener('click', () => applyDroughtPreset('wet', 'droughtWet'));
+    document.getElementById('droughtMild').addEventListener('click', () => applyDroughtPreset('mild', 'droughtMild'));
+    document.getElementById('droughtModerate').addEventListener('click', () => applyDroughtPreset('moderate', 'droughtModerate'));
+    document.getElementById('droughtSevere').addEventListener('click', () => applyDroughtPreset('severe', 'droughtSevere'));
+
+    // 菌種選擇按鈕綁定
+    function selectSpeciesBrush(spIdx) {
+      selectedSpecies = spIdx;
+      const btnBs = document.getElementById('btnSelectBs');
+      const btnSa = document.getElementById('btnSelectSa');
+      if (spIdx === 0) {
+        btnBs.className = 'species-btn inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-sm transition';
+        btnSa.className = 'species-btn inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition';
+      } else {
+        btnBs.className = 'species-btn inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition';
+        btnSa.className = 'species-btn inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm transition';
+      }
+    }
+
+    document.getElementById('btnSelectBs').addEventListener('click', () => selectSpeciesBrush(0));
+    document.getElementById('btnSelectSa').addEventListener('click', () => selectSpeciesBrush(1));
+
+    // 播放與暫停狀態控制
+    function setRunningState(running) {
+      isRunning = running;
+      const btn = document.getElementById('btnPlayPause');
+      const statusEl = document.getElementById('statStatus');
+      document.getElementById('iconPlay').classList.toggle('hidden', isRunning);
+      document.getElementById('iconPause').classList.toggle('hidden', !isRunning);
+      document.getElementById('textPlayPause').textContent = isRunning ? '暫停模擬' : '開始模擬';
+
+      if (isRunning) {
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-md shadow-sky-500/20';
+        statusEl.textContent = '演化進行中';
+        statusEl.className = 'text-emerald-400 font-semibold';
+        if (stepCount === 0 && snapshots.length === 0) {
+          captureSnapshot();
+          renderSnapshotsStrip();
+        }
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-md shadow-emerald-500/20';
+        statusEl.textContent = '已暫停';
+        statusEl.className = 'text-amber-400 font-semibold';
+      }
+    }
+
+    document.getElementById('btnPlayPause').addEventListener('click', () => {
+      setRunningState(!isRunning);
+    });
+
+    document.getElementById('btnStep').addEventListener('click', () => {
+      if (stepCount === 0 && snapshots.length === 0) {
+        captureSnapshot();
+        renderSnapshotsStrip();
+      }
+      for (let i = 0; i < 10; i++) stepSimulation();
+      updateFitnessDisplay();
+      renderAll();
+    });
+
+    document.getElementById('btnSeedBoth').addEventListener('click', seedMixedColonies);
+    document.getElementById('btnClear').addEventListener('click', resetToEmptyPausedDish);
+
+    document.getElementById('btnCaptureSnapshot').addEventListener('click', () => {
+      captureSnapshot();
+      renderSnapshotsStrip();
+    });
+
+    document.getElementById('selectSpeed').addEventListener('change', (e) => {
+      stepsPerFrame = parseInt(e.target.value, 10);
+    });
+
+    document.getElementById('modeSpecies').addEventListener('click', () => {
+      renderMode = 'species';
+      document.getElementById('modeSpecies').className = 'px-2.5 py-1 rounded-lg font-medium transition bg-sky-500/20 text-sky-300 border border-sky-500/30';
+      document.getElementById('modeInferno').className = 'px-2.5 py-1 rounded-lg font-medium transition text-slate-400 hover:text-slate-200';
+      document.getElementById('legendSpecies').classList.remove('hidden');
+      document.getElementById('legendInferno').classList.add('hidden');
+      renderAll();
+    });
+
+    document.getElementById('modeInferno').addEventListener('click', () => {
+      renderMode = 'inferno';
+      document.getElementById('modeInferno').className = 'px-2.5 py-1 rounded-lg font-medium transition bg-sky-500/20 text-sky-300 border border-sky-500/30';
+      document.getElementById('modeSpecies').className = 'px-2.5 py-1 rounded-lg font-medium transition text-slate-400 hover:text-slate-200';
+      document.getElementById('legendSpecies').classList.add('hidden');
+      document.getElementById('legendInferno').classList.remove('hidden');
+      document.getElementById('legendInferno').classList.add('flex');
+      renderAll();
+    });
+
+    // 右側微環境視圖切換
+    function setRightEnvView(view) {
+      rightEnvView = view;
+      document.querySelectorAll('.env-view-btn').forEach(btn => {
+        btn.className = 'env-view-btn px-2 py-0.5 rounded-md font-medium transition text-slate-400 hover:text-slate-200';
+      });
+      document.getElementById('legendNutrient').classList.add('hidden');
+      document.getElementById('legendPH').classList.add('hidden');
+      document.getElementById('legendO2').classList.add('hidden');
+
+      const titleEl = document.getElementById('rightDishTitle');
+      const dotEl = document.getElementById('rightDishDot');
+
+      if (view === 'nutrient') {
+        document.getElementById('envViewNutrient').className = 'env-view-btn px-2 py-0.5 rounded-md font-medium transition bg-teal-500/20 text-teal-300 border border-teal-500/30';
+        document.getElementById('legendNutrient').classList.remove('hidden');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-teal-400 shadow-[0_0_8px_#2dd4bf]';
+        titleEl.innerHTML = '營養鹽濃度 <span class="font-mono text-xs text-slate-400">c(x,y,t)</span>';
+      } else if (view === 'ph') {
+        document.getElementById('envViewPH').className = 'env-view-btn px-2 py-0.5 rounded-md font-medium transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        document.getElementById('legendPH').classList.remove('hidden');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        titleEl.innerHTML = '局部酸鹼度 <span class="font-mono text-xs text-slate-400">pH(x,y,t)</span>';
+      } else {
+        document.getElementById('envViewO2').className = 'env-view-btn px-2 py-0.5 rounded-md font-medium transition bg-sky-500/20 text-sky-300 border border-sky-500/30';
+        document.getElementById('legendO2').classList.remove('hidden');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]';
+        titleEl.innerHTML = '局部含氧量 <span class="font-mono text-xs text-slate-400">O₂(x,y,t)</span>';
+      }
+      renderAll();
+    }
+
+    document.getElementById('envViewNutrient').addEventListener('click', () => setRightEnvView('nutrient'));
+    document.getElementById('envViewPH').addEventListener('click', () => setRightEnvView('ph'));
+    document.getElementById('envViewO2').addEventListener('click', () => setRightEnvView('o2'));
+
+    // 培養皿點擊/拖曳接種與游標探針
+    function getGridCoordsFromEvent(canvas, clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const u = (clientX - rect.left) / rect.width;
+      const v = (clientY - rect.top) / rect.height;
+      const gx = Math.floor(u * N);
+      const gy = N - 1 - Math.floor(v * N);
+      const half = N >> 1;
+      return { gx, gy, cx: gx - half, cy: gy - half };
+    }
+
+    let isPointerDown = false;
+    let lastStrokeX = 0;
+    let lastStrokeY = 0;
+
+    [canvasBiomass, canvasNutrient].forEach(canvas => {
+      canvas.addEventListener('pointerdown', (e) => {
+        const { cx, cy } = getGridCoordsFromEvent(canvas, e.clientX, e.clientY);
+        if (cx * cx + cy * cy <= R * R) {
+          isPointerDown = true;
+          lastStrokeX = cx;
+          lastStrokeY = cy;
+          stampSpeciesGaussian(selectedSpecies, cx, cy, brushSigma, 0.28);
+          recomputeTotalBiomass();
+          renderAll();
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const { gx, gy, cx, cy } = getGridCoordsFromEvent(canvas, e.clientX, e.clientY);
+        if (gx >= 0 && gx < N && gy >= 0 && gy < N) {
+          const idx = gy * N + gx;
+          if (mask[idx]) {
+            document.getElementById('probeReadout').textContent =
+              `(${cx}, ${cy}) · 枯草=${speciesB[0][idx].toFixed(2)} · 金葡=${speciesB[1][idx].toFixed(2)} · c=${nutrient[idx].toFixed(2)} · pH=${localPHField[idx].toFixed(2)} · O₂=${localO2Field[idx].toFixed(0)}%`;
+            if (isPointerDown) {
+              drawSpeciesStroke(selectedSpecies, lastStrokeX, lastStrokeY, cx, cy, brushSigma, 0.24);
+              lastStrokeX = cx;
+              lastStrokeY = cy;
+              renderAll();
+            }
+          } else {
+            document.getElementById('probeReadout').textContent = '游標探針：培養皿邊界外 (No-Flux Wall)';
+          }
+        }
+      });
+    });
+
+    window.addEventListener('pointerup', () => { isPointerDown = false; });
+    window.addEventListener('resize', resizeCanvases);
+
+    // 主動畫迴圈
+    let lastFpsTime = performance.now();
+    let frameCounter = 0;
+
+    function animateLoop(now) {
+      if (isRunning) {
+        for (let s = 0; s < stepsPerFrame; s++) {
+          stepSimulation();
+        }
+        updateFitnessDisplay();
+        renderAll();
+      }
+
+      frameCounter++;
+      if (now - lastFpsTime >= 500) {
+        const fps = Math.round((frameCounter * 1000) / (now - lastFpsTime));
+        document.getElementById('statFps').textContent = fps;
+        frameCounter = 0;
+        lastFpsTime = now;
+      }
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    window.onload = function () {
+      syncSlidersFromEnvParams();
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+      resetToEmptyPausedDish();
+      resizeCanvases();
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>
