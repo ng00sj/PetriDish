@@ -1,0 +1,2932 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>現象二：盤尼西林對單一菌種的影響模擬器（文獻校正無棋盤格版）</title>
+  <style>
+    /* =========================================================================
+       1. 設計系統與基礎重置（純原生 CSS，零外部 CDN 依賴）
+       ========================================================================= */
+    :root {
+      --bg-base: #0b0f17;
+      --bg-panel: #121826;
+      --bg-card: #161f33;
+      --bg-input: #0d1320;
+      --border-subtle: #1f293d;
+      --border-strong: #334155;
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --ecoli: #38bdf8;
+      --ecoli-dim: rgba(56, 189, 248, 0.16);
+      --saureus: #fb7185;
+      --saureus-dim: rgba(251, 113, 133, 0.16);
+      --penicillin: #c084fc;
+      --penicillin-dim: rgba(192, 132, 252, 0.16);
+      --signal: #fbbf24;
+      --emerald: #34d399;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.42);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================================================
+       2. 頂部導覽列
+       ========================================================================= */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 15, 23, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 12px 18px;
+    }
+
+    .header-inner {
+      max-width: 1560px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(192, 132, 252, 0.24), rgba(56, 189, 248, 0.2));
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 1.04rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-tag {
+      font-size: 0.71rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      background: var(--penicillin-dim);
+      color: #e9d5ff;
+      border: 1px solid rgba(192, 132, 252, 0.38);
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .header-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .metric-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .metric-pill strong {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .metric-pill.zoi-pill {
+      border-color: rgba(192, 132, 252, 0.5);
+      background: var(--penicillin-dim);
+      color: #f3e8ff;
+    }
+
+    /* =========================================================================
+       3. 主版面網格：桌面 (>=1080px) minmax(0, 1fr) 370px；以下 1 欄
+       ========================================================================= */
+    .app-grid {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 16px 18px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 370px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .main-stage,
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 15px;
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      min-width: 0;
+    }
+
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .card-sub {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    /* =========================================================================
+       4. 按鈕、選單與輸入元件
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 0.79rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .btn:hover {
+      background: #1e293b;
+      border-color: #475569;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--ecoli);
+      color: #e0f2fe;
+    }
+
+    .btn-primary:hover {
+      background: rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-danger {
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.45);
+      color: #fecdd3;
+    }
+
+    .btn-danger:hover {
+      background: rgba(251, 113, 133, 0.24);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.75rem;
+    }
+
+    .btn-xs {
+      padding: 4px 8px;
+      font-size: 0.72rem;
+    }
+
+    .select-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--ecoli);
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      font-weight: 600;
+      padding: 6px 9px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      padding: 7px 10px;
+      font-size: 0.78rem;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--ecoli);
+    }
+
+    /* =========================================================================
+       5. 菌種切換卡片與工具列
+       ========================================================================= */
+    .strain-switch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .strain-card-btn {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .strain-card-btn:hover {
+      background: var(--bg-card);
+      border-color: #475569;
+    }
+
+    .strain-card-btn.active-saureus {
+      border-color: var(--saureus);
+      background: linear-gradient(135deg, rgba(251, 113, 133, 0.18), rgba(13, 19, 32, 0.96));
+      box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.35);
+    }
+
+    .strain-card-btn.active-ecoli {
+      border-color: var(--ecoli);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(13, 19, 32, 0.96));
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .strain-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .strain-badge {
+      font-size: 0.69rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    .badge-saureus {
+      background: var(--saureus-dim);
+      color: #fda4af;
+    }
+
+    .badge-ecoli {
+      background: var(--ecoli-dim);
+      color: #7dd3fc;
+    }
+
+    .strain-live-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      margin-top: 2px;
+    }
+
+    .sim-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background: var(--penicillin-dim);
+      color: #f3e8ff;
+    }
+
+    .brush-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 4px 9px;
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+    }
+
+    /* =========================================================================
+       6. 雙圓形培養皿與探針列
+       ========================================================================= */
+    .dishes-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .dish-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .dish-head {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .dish-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .petri-frame {
+      width: 100%;
+      max-width: 350px;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      padding: 9px;
+      position: relative;
+      background: radial-gradient(circle at 28% 28%, rgba(255, 255, 255, 0.08), rgba(15, 23, 42, 0.94) 72%);
+      box-shadow:
+        0 0 0 2px rgba(148, 163, 184, 0.25),
+        0 0 0 6px rgba(15, 23, 42, 0.92),
+        inset 0 0 22px rgba(0, 0, 0, 0.85),
+        0 14px 32px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .petri-canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .dish-overlay-pill {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      background: rgba(11, 15, 23, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .colorbar-wrap {
+      width: 100%;
+      max-width: 330px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .colorbar-bar {
+      height: 9px;
+      width: 100%;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+    }
+
+    .colorbar-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+    }
+
+    .probe-bar {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.75rem;
+    }
+
+    .probe-readout {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: #cbd5e1;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    /* =========================================================================
+       7. 圖表容器
+       ========================================================================= */
+    .chart-wrap {
+      width: 100%;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .chart-canvas {
+      width: 100%;
+      display: block;
+    }
+
+    .chart-legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+      margin-bottom: 10px;
+      font-size: 0.77rem;
+    }
+
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .legend-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .ratio-readouts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+    }
+
+    /* =========================================================================
+       8. 右欄：環境參數打包、滑桿與文獻卡片
+       ========================================================================= */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .preset-btn {
+      text-align: left;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .preset-btn:hover {
+      background: var(--bg-card);
+      border-color: var(--penicillin);
+    }
+
+    .preset-btn.active {
+      border-color: var(--penicillin);
+      background: var(--penicillin-dim);
+    }
+
+    .preset-title {
+      font-size: 0.79rem;
+      font-weight: 700;
+      display: block;
+    }
+
+    .preset-meta {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--text-secondary);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .row-flex {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .custom-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 8px 0 10px;
+    }
+
+    .custom-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.75rem;
+    }
+
+    .custom-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ecoli);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .param-group {
+      padding: 11px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 10px;
+    }
+
+    .param-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .param-group-pen { border-color: rgba(192, 132, 252, 0.32); }
+    .param-group-env { border-color: rgba(251, 191, 36, 0.30); }
+    .param-group-str { border-color: rgba(56, 189, 248, 0.30); }
+
+    .param-group-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 9px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .slider-item {
+      margin-bottom: 9px;
+    }
+
+    .slider-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 0.75rem;
+      margin-bottom: 4px;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--ecoli);
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #1e293b;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--ecoli);
+      border: 2px solid var(--bg-base);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--ecoli);
+      border: 2px solid var(--bg-base);
+      cursor: pointer;
+    }
+
+    details.eq-details summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      user-select: none;
+    }
+
+    details.eq-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .eq-body {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .eq-block {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: #e2e8f0;
+      overflow-x: auto;
+      line-height: 1.65;
+    }
+
+    .eq-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.71rem;
+      font-family: var(--font-mono);
+    }
+
+    .eq-table th, .eq-table td {
+      border: 1px solid var(--border-subtle);
+      padding: 5px 6px;
+      text-align: left;
+    }
+
+    .eq-table th {
+      background: var(--bg-card);
+      color: var(--text-primary);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 60;
+      padding: 10px 15px;
+      border-radius: var(--radius-sm);
+      background: #1e293b;
+      border: 1px solid var(--ecoli);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1079px) {
+      .app-grid {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 12px 12px 28px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .strain-switch-grid,
+      .dishes-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 頂部導覽列 -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e9d5ff" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="5" stroke-dasharray="2.5 2.5" />
+            <circle cx="12" cy="12" r="2.2" fill="#ffffff" stroke="none" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">
+            <span>現象二：盤尼西林對單一菌種的影響模擬器（文獻校正無棋盤格版）</span>
+            <span class="brand-tag">90 mm 標準瓊脂皿 · 6 mm 藥片 · 9-Point Isotropic + Keller-Segel</span>
+          </div>
+          <div class="brand-sub">背景雙引擎同步演算 E. coli 與 S. aureus · 訊號場平滑趨化與 Regoes 藥效動力學</div>
+        </div>
+      </div>
+
+      <div class="header-metrics">
+        <span class="metric-pill">TIME <strong id="statTime">0.00 h</strong></span>
+        <span class="metric-pill zoi-pill">ZOI 抑菌圈直徑 <strong id="statZoi">6.0 mm</strong></span>
+        <span class="metric-pill">STEP <strong id="statStep">0</strong></span>
+        <span class="metric-pill">FPS <strong id="statFps">60</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主版面 -->
+  <main class="app-grid">
+    <!-- 左欄：主舞台區 -->
+    <section class="main-stage">
+      <!-- 1. 菌種選擇與播放控制 -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background: var(--saureus);"></span>單一菌種檢視與模擬控制</div>
+          <span class="card-sub">雙菌種於相同 90 mm 培養皿與盤尼西林場同步推進</span>
+        </div>
+
+        <div class="strain-switch-grid">
+          <button id="btnSelectSaureus" type="button" class="strain-card-btn active-saureus">
+            <div class="strain-top">
+              <span>金黃色葡萄球菌 (<i>S. aureus</i>)</span>
+              <span class="strain-badge badge-saureus">革蘭氏陽性 · MIC 0.12 μg/mL</span>
+            </div>
+            <div class="card-sub">無鞭毛球菌、EPS 黏附聚集；對盤尼西林高度敏感，易形成 ~30–35 mm 清晰抑菌圈。</div>
+            <div class="strain-live-row">
+              <span style="color: #fda4af;">ZOI: <strong id="cardZoiSaureus">6.0 mm</strong></span>
+              <span style="color: var(--text-primary);">相對初始量: <strong id="cardRatioSaureus">100.0%</strong></span>
+            </div>
+          </button>
+
+          <button id="btnSelectEcoli" type="button" class="strain-card-btn">
+            <div class="strain-top">
+              <span>大腸桿菌 (<i>E. coli</i>)</span>
+              <span class="strain-badge badge-ecoli">革蘭氏陰性 · MIC 24.0 μg/mL</span>
+            </div>
+            <div class="card-sub">外膜阻隔盤尼西林、具鞭毛擴散快；標準 10 U 藥片下幾無抑菌圈，高劑量方受抑制。</div>
+            <div class="strain-live-row">
+              <span style="color: #7dd3fc;">ZOI: <strong id="cardZoiEcoli">6.0 mm</strong></span>
+              <span style="color: var(--text-primary);">相對初始量: <strong id="cardRatioEcoli">100.0%</strong></span>
+            </div>
+          </button>
+        </div>
+
+        <div class="sim-toolbar">
+          <div class="toolbar-group">
+            <button id="btnPlayPause" type="button" class="btn btn-primary">暫停</button>
+            <button id="btnStep1h" type="button" class="btn">單步 (+1 h)</button>
+            <button id="btnReseed" type="button" class="btn">重新播種</button>
+            <button id="btnClear" type="button" class="btn btn-danger">清空培養皿</button>
+          </div>
+
+          <div class="toolbar-group">
+            <label for="selectSpeed" class="card-sub">速度：</label>
+            <select id="selectSpeed" class="select-box">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+
+            <div class="seg-group" role="group" aria-label="接種模式">
+              <button type="button" class="seg-btn active" data-inoc="lawn">標準菌苔塗抹</button>
+              <button type="button" class="seg-btn" data-inoc="discrete">離散菌落播種</button>
+            </div>
+
+            <div class="brush-wrap">
+              <span>畫筆</span>
+              <input id="slBrush" type="range" min="1.5" max="6.0" step="0.5" value="3.0" style="width: 68px;" />
+              <span id="valBrush" style="font-family: var(--font-mono); color: var(--ecoli);">3.0mm</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 雙圓形培養皿 -->
+      <div class="card">
+        <div class="dishes-grid">
+          <!-- 左培養皿：目前選中菌種生物量 -->
+          <div class="dish-box">
+            <div class="dish-head">
+              <div class="dish-title">
+                <span id="leftDishDot" class="dot" style="background: var(--saureus);"></span>
+                <span id="leftDishTitle">金黃色葡萄球菌 b(x, y, t)</span>
+              </div>
+              <div class="seg-group" role="group" aria-label="生物量配色">
+                <button type="button" class="seg-btn active" data-cmap="strain">菌種色</button>
+                <button type="button" class="seg-btn" data-cmap="inferno">Inferno</button>
+              </div>
+            </div>
+
+            <div class="petri-frame">
+              <canvas id="canvasBacteria" class="petri-canvas" width="360" height="360"></canvas>
+              <div id="leftDishOverlay" class="dish-overlay-pill">ZOI = 6.0 mm · 6 mm 藥片</div>
+            </div>
+
+            <div class="colorbar-wrap">
+              <div id="colorbarBacteria" class="colorbar-bar"></div>
+              <div class="colorbar-ticks">
+                <span>0.00 (抑菌圈)</span>
+                <span>0.50</span>
+                <span>1.00 (飽和 K)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右培養皿：微環境場 -->
+          <div class="dish-box">
+            <div class="dish-head">
+              <div class="dish-title">
+                <span id="rightDishDot" class="dot" style="background: var(--penicillin);"></span>
+                <span id="rightDishTitle">盤尼西林 P(x, y, t)</span>
+              </div>
+              <div class="seg-group" role="group" aria-label="微環境視圖">
+                <button type="button" class="seg-btn active" data-view="penicillin">盤尼西林 P</button>
+                <button type="button" class="seg-btn" data-view="signal">訊號場 a</button>
+                <button type="button" class="seg-btn" data-view="nutrient">營養 c</button>
+                <button type="button" class="seg-btn" data-view="ph">酸鹼 pH</button>
+                <button type="button" class="seg-btn" data-view="o2">含氧 O₂</button>
+              </div>
+            </div>
+
+            <div class="petri-frame">
+              <canvas id="canvasEnv" class="petri-canvas" width="360" height="360"></canvas>
+              <div id="rightDishOverlay" class="dish-overlay-pill">對數色階 · 虛線圈 = 當前菌種 MIC</div>
+            </div>
+
+            <div class="colorbar-wrap">
+              <div id="colorbarEnv" class="colorbar-bar"></div>
+              <div id="colorbarEnvTicks" class="colorbar-ticks">
+                <span>0</span>
+                <span>0.12</span>
+                <span>1</span>
+                <span>10</span>
+                <span>80 μg/mL</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="probe-bar">
+          <span class="card-sub">互動提示：在任一培養皿點擊或拖曳可手動接種目前菌種，移動游標即時讀取物理量。</span>
+          <div id="probeReadout" class="probe-readout">探針：將游標移至培養皿內檢視 r (mm), b, P (μg/mL), c, pH, O₂%, a</div>
+        </div>
+      </div>
+
+      <!-- 3. 徑向濃度與菌種密度剖面圖 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="dot" style="background: var(--penicillin);"></span>徑向剖面圖（中心 r = 0 mm → 邊緣 r = 45 mm）</div>
+            <div class="card-sub">對數盤尼西林濃度 P(r)（紫）與目前菌種徑向平均密度 b(r)（藍/紅），標示 MIC 虛線與 ZOI 半徑</div>
+          </div>
+          <span id="radialStatsText" class="card-sub" style="font-family: var(--font-mono);">P(0): -- · ZOI 半徑: --</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="canvasRadial" class="chart-canvas" width="840" height="185"></canvas>
+        </div>
+      </div>
+
+      <!-- 4. 雙菌種相對初始量折線圖 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="dot" style="background: var(--emerald);"></span>兩種菌種占比動態折線圖（相比初始量 B(t) / B(0) × 100%）</div>
+            <div class="card-sub">同步追蹤大腸桿菌與金黃色葡萄球菌相對於初始接種量之倍數與百分比變化</div>
+          </div>
+          <div class="ratio-readouts">
+            <span style="color: var(--saureus);">S. aureus: <strong id="ratioValSaureus">100.0% (1.00×)</strong></span>
+            <span style="color: var(--ecoli);">E. coli: <strong id="ratioValEcoli">100.0% (1.00×)</strong></span>
+          </div>
+        </div>
+
+        <div class="chart-legend-row">
+          <div class="legend-items">
+            <label class="legend-check">
+              <input id="chkShowSaureus" type="checkbox" checked style="accent-color: #fb7185;" />
+              <span style="color: var(--saureus);">━━ 金黃色葡萄球菌 (S. aureus)</span>
+            </label>
+            <label class="legend-check">
+              <input id="chkShowEcoli" type="checkbox" checked style="accent-color: #38bdf8;" />
+              <span style="color: var(--ecoli);">━━ 大腸桿菌 (E. coli)</span>
+            </label>
+            <span class="card-sub">╌╌ 100% 初始量基準線</span>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="canvasRatio" class="chart-canvas" width="840" height="225"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右欄：控制與環境參數打包側邊欄 -->
+    <aside class="sidebar">
+      <!-- 1. 環境參數打包卡片 -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background: var(--penicillin);"></span>環境參數打包</div>
+          <span id="activePackBadge" class="card-sub" style="font-family: var(--font-mono); color: #e9d5ff;">標準 CLSI 37°C</span>
+        </div>
+
+        <div id="presetList" class="preset-grid"></div>
+
+        <div class="row-flex">
+          <input id="inputPackName" type="text" class="text-input" placeholder="輸入自訂環境包名稱..." maxlength="28" />
+          <button id="btnSavePack" type="button" class="btn btn-sm btn-primary">儲存打包</button>
+        </div>
+
+        <div id="customPackList" class="custom-list"></div>
+
+        <div class="row-flex" style="flex-wrap: wrap;">
+          <button id="btnCopyJson" type="button" class="btn btn-xs">複製 JSON</button>
+          <button id="btnExportJson" type="button" class="btn btn-xs">匯出 JSON</button>
+          <button id="btnImportJson" type="button" class="btn btn-xs">匯入 JSON</button>
+          <input id="fileImportJson" type="file" accept=".json,application/json" style="display: none;" />
+        </div>
+      </div>
+
+      <!-- 2. 參數滑桿控制區（三組分色） -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background: var(--ecoli);"></span>物理與生物參數滑桿</div>
+          <button id="btnResetDefaults" type="button" class="btn btn-xs">重設預設</button>
+        </div>
+
+        <!-- 組 1：盤尼西林與擴散場 -->
+        <div class="param-group param-group-pen">
+          <div class="param-group-title" style="color: #e9d5ff;">
+            <span>1. 盤尼西林與擴散場</span>
+            <span style="font-family: var(--font-mono); font-size: 0.69rem;">Cooper / Bonev</span>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-top"><label for="slP0">中心濃度 P₀ (μg/mL)</label><span id="valP0" class="slider-val">80</span></div>
+            <input id="slP0" type="range" min="10" max="400" step="5" value="80" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-top"><label for="slDp">擴散係數 D<sub>P</sub> (mm²/h)</label><span id="valDp" class="slider-val">1.45</span></div>
+            <input id="slDp" type="range" min="0.30" max="3.00" step="0.05" value="1.45" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-top"><label for="slLambdaP">降解/結合率 λ<sub>p</sub> (h⁻¹)</label><span id="valLambdaP" class="slider-val">0.025</span></div>
+            <input id="slLambdaP" type="range" min="0.000" max="0.100" step="0.005" value="0.025" />
+          </div>
+        </div>
+
+        <!-- 組 2：環境條件 -->
+        <div class="param-group param-group-env">
+          <div class="param-group-title" style="color: #fde68a;">
+            <span>2. 環境條件</span>
+            <span style="font-family: var(--font-mono); font-size: 0.69rem;">Fitness E<sub>i</sub></span>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-top"><label for="slTemp">培養溫度 T (°C)</label><span id="valTemp" class="slider-val">37.0°C</span></div>
+            <input id="slTemp" type="range" min="15" max="50" step="0.5" value="37.0" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-top"><label for="slEnvPH">培養基酸鹼 pH</label><span id="valEnvPH" class="slider-val">7.3</span></div>
+            <input id="slEnvPH" type="range" min="4.5" max="9.5" step="0.1" value="7.3" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-top"><label for="slEnvO2">環境含氧 O₂ (%)</label><span id="valEnvO2" class="slider-val">21%</span></div>
+            <input id="slEnvO2" type="range" min="0" max="100" step="1" value="21" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-top"><label for="slHum">相對濕度 H (%)</label><span id="valHum" class="slider-val">88%</span></div>
+            <input id="slHum" type="range" min="20" max="100" step="1" value="88" />
+          </div>
+        </div>
+
+        <!-- 組 3：菌種移動與聚集微調 -->
+        <div class="param-group param-group-str">
+          <div class="param-group-title" style="color: #bae6fd;">
+            <span id="strainTuneTitle">3. 菌種移動與聚集微調 (S. aureus)</span>
+            <button id="btnResetStrain" type="button" class="btn btn-xs">重設此菌</button>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-top"><label for="slDb">基礎擴散 D<sub>b</sub> (mm²/h)</label><span id="valDb" class="slider-val">0.045</span></div>
+            <input id="slDb" type="range" min="0.010" max="0.500" step="0.005" value="0.045" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-top"><label for="slChi">趨化聚集強度 χ (mm²/h)</label><span id="valChi" class="slider-val">0.28</span></div>
+            <input id="slChi" type="range" min="0.00" max="0.80" step="0.02" value="0.28" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-top"><label for="slDa">訊號擴散平滑度 D<sub>a</sub> (mm²/h)</label><span id="valDa" class="slider-val">2.40</span></div>
+            <input id="slDa" type="range" min="0.60" max="5.00" step="0.10" value="2.40" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-top"><label for="slMic">盤尼西林 MIC (μg/mL)</label><span id="valMic" class="slider-val">0.12</span></div>
+            <input id="slMic" type="range" min="0.05" max="60.0" step="0.05" value="0.12" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 可摺疊文獻依據與無棋盤格演算法卡片 -->
+      <div class="card">
+        <details class="eq-details">
+          <summary>
+            <span>文獻依據與無棋盤格演算法</span>
+            <span style="font-size: 0.72rem; color: var(--text-secondary);">展開 / 收合 ▼</span>
+          </summary>
+
+          <div class="eq-body">
+            <div><strong>1. 消除棋盤格的核心數值方法：</strong></div>
+            <div class="eq-block">
+              • 9 點各向同性拉普拉斯（消除 5 點模板奇偶震盪）：<br />
+              ∇²u = [4(u<sub>N</sub>+u<sub>S</sub>+u<sub>E</sub>+u<sub>W</sub>) + (u<sub>NE</sub>+u<sub>NW</sub>+u<sub>SE</sub>+u<sub>SW</sub>) − 20u<sub>C</sub>] / (6Δx²)<br />
+              • Painter &amp; Hillen (2002) 訊號場 Keller-Segel 聚集：<br />
+              ∂a/∂t = D<sub>a</sub>∇²a + k<sub>a</sub>b − λ<sub>a</sub>a （平滑長度 ~1.73 mm）<br />
+              • 8 鄰居各向同性迎風有限體積通量（軸向 2/3、對角 1/6），單步流出上限 25% 嚴格守恆。
+            </div>
+
+            <div><strong>2. Regoes et al. (2004) 藥效動力學與擴散：</strong></div>
+            <div class="eq-block">
+              ∂P/∂t = D<sub>P</sub>∇²P − λ<sub>p</sub>P （r ≤ 3 mm 藥片初始釋放 P₀）<br />
+              Ψ(P) = [(μ<sub>max</sub> − ψ<sub>min</sub>)(P/MIC)<sup>κ</sup>] / [(P/MIC)<sup>κ</sup> − ψ<sub>min</sub>/μ<sub>max</sub>]<br />
+              ∂b/∂t = D<sub>b</sub><sup>eff</sup>∇²b − ∇·J<sub>KS</sub> + m<sub>c</sub>E[μ<sub>max</sub>(1−b/K) − Ψ(P)]b − d<sub>s</sub>(1−E)b
+            </div>
+
+            <div><strong>3. 文獻校正參數表（CLSI M100 / Bonev 2008）：</strong></div>
+            <table class="eq-table">
+              <thead>
+                <tr>
+                  <th>參數</th>
+                  <th style="color: var(--saureus);">S. aureus</th>
+                  <th style="color: var(--ecoli);">E. coli</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>μ<sub>max</sub> (h⁻¹)</td><td>0.78 (~53m)</td><td>1.30 (~32m)</td></tr>
+                <tr><td>D<sub>b</sub> (mm²/h)</td><td>0.045</td><td>0.220</td></tr>
+                <tr><td>χ (mm²/h)</td><td>0.28</td><td>0.14</td></tr>
+                <tr><td>MIC (μg/mL)</td><td>0.12 (CLSI)</td><td>24.0</td></tr>
+                <tr><td>Hill κ / ψ<sub>min</sub></td><td>1.6 / −2.6</td><td>1.0 / −2.2</td></tr>
+                <tr><td>H<sub>50</sub> / pH<sub>opt</sub></td><td>40% / 6.8</td><td>65% / 7.0</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+         1. 物理網格與常數定義 (90 mm 標準培養皿, N=120, R_grid=54, dx=0.8333 mm)
+         ========================================================================= */
+      const N = 120;
+      const SIZE = N * N;
+      const HALF = (N - 1) / 2;
+      const R_GRID = 54;
+      const R_PHYS = 45.0; // mm
+      const DX = R_PHYS / R_GRID; // 0.833333 mm/cell
+      const INV_6DX2 = 1.0 / (6.0 * DX * DX);
+      const INV_DX = 1.0 / DX;
+
+      const BASE_DT = 0.025; // h (1.5 min)
+      const DISK_RADIUS_MM = 3.0; // 6 mm standard filter paper disk
+      const DISK_RELEASE_HOURS = 1.5;
+
+      const K_CAP = 1.0;
+      const K_C = 0.20;
+      const D_STRESS = 0.12;
+      const D_C = 2.0;
+      const Q_C = 0.75;
+      const S_C = 0.01;
+      const D_PH = 1.6;
+      const BETA_BUF = 0.25;
+      const D_O2 = 2.5;
+      const Q_O2 = 12.0;
+      const K_LA = 0.45;
+      const K_A = 0.8;
+      const LAMBDA_A = 0.8;
+      const RADIAL_BINS = 45; // 1 mm per bin (0..45 mm)
+
+      // 文獻校正兩菌株預設參數
+      const DEFAULT_STRAINS = {
+        saureus: {
+          id: 'saureus',
+          name: '金黃色葡萄球菌',
+          sci: 'S. aureus',
+          color: '#fb7185',
+          mu_max: 0.78,
+          Db: 0.045,
+          chi: 0.28,
+          MIC: 0.12,
+          kappa: 1.6,
+          psi_min: -2.6,
+          T_opt: 37.0,
+          sigma_T_low: 7.0,
+          sigma_T_high: 4.5,
+          H50: 40.0,
+          nH: 4,
+          pH_opt: 6.8,
+          sigma_pH: 1.2,
+          alpha_acid: 0.06
+        },
+        ecoli: {
+          id: 'ecoli',
+          name: '大腸桿菌',
+          sci: 'E. coli',
+          color: '#38bdf8',
+          mu_max: 1.30,
+          Db: 0.22,
+          chi: 0.14,
+          MIC: 24.0,
+          kappa: 1.0,
+          psi_min: -2.2,
+          T_opt: 37.0,
+          sigma_T_low: 5.0,
+          sigma_T_high: 3.2,
+          H50: 65.0,
+          nH: 4,
+          pH_opt: 7.0,
+          sigma_pH: 0.8,
+          alpha_acid: 0.04
+        }
+      };
+
+      // 5 組環境參數預設包
+      const BUILTIN_PACKS = [
+        {
+          id: 'clsi37',
+          name: '標準 CLSI 37°C (10 U 藥片)',
+          desc: 'T=37°C · pH=7.3 · O₂=21% · H=88% · P₀=80',
+          env: { temp: 37.0, envPH: 7.3, envO2: 21, hum: 88, P0: 80, Dp: 1.45, lambdaP: 0.025, Da: 2.4 }
+        },
+        {
+          id: 'highPen',
+          name: '高劑量盤尼西林衝擊',
+          desc: 'T=37°C · pH=7.3 · P₀=280 μg/mL · Dp=1.60',
+          env: { temp: 37.0, envPH: 7.3, envO2: 21, hum: 88, P0: 280, Dp: 1.60, lambdaP: 0.025, Da: 2.4 }
+        },
+        {
+          id: 'dry40',
+          name: '乾燥低濕逆境 (40% RH)',
+          desc: 'T=37°C · H=40% · pH=7.3 · P₀=80',
+          env: { temp: 37.0, envPH: 7.3, envO2: 21, hum: 40, P0: 80, Dp: 1.45, lambdaP: 0.025, Da: 2.4 }
+        },
+        {
+          id: 'acid56',
+          name: '偏酸環境 (pH 5.6)',
+          desc: 'T=35°C · pH=5.6 · H=88% · P₀=80',
+          env: { temp: 35.0, envPH: 5.6, envO2: 21, hum: 88, P0: 80, Dp: 1.45, lambdaP: 0.025, Da: 2.4 }
+        },
+        {
+          id: 'coolLowO2',
+          name: '低溫微氧環境 (24°C, 8% O₂)',
+          desc: 'T=24°C · O₂=8% · pH=7.3 · P₀=80',
+          env: { temp: 24.0, envPH: 7.3, envO2: 8, hum: 88, P0: 80, Dp: 1.45, lambdaP: 0.025, Da: 2.4 }
+        }
+      ];
+
+      const STORAGE_KEY = 'phenomenon2_calibrated_packs_v2';
+
+      /* =========================================================================
+         2. 預計算圓形遮罩、9 點鄰居表與 8 鄰居各向同性邊表
+         ========================================================================= */
+      const mask = new Uint8Array(SIZE);
+      const distMm = new Float32Array(SIZE);
+      const radialBin = new Int16Array(SIZE);
+      const dishIndices = [];
+
+      const nN = new Int32Array(SIZE);
+      const nS = new Int32Array(SIZE);
+      const nE = new Int32Array(SIZE);
+      const nW = new Int32Array(SIZE);
+      const nNE = new Int32Array(SIZE);
+      const nNW = new Int32Array(SIZE);
+      const nSE = new Int32Array(SIZE);
+      const nSW = new Int32Array(SIZE);
+
+      const edgeI = [];
+      const edgeJ = [];
+      const edgeW = [];
+
+      for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+          const idx = y * N + x;
+          const rCell = Math.hypot(x - HALF, y - HALF);
+          const rMm = rCell * DX;
+          distMm[idx] = rMm;
+          if (rCell <= R_GRID) {
+            mask[idx] = 1;
+            dishIndices.push(idx);
+            radialBin[idx] = Math.min(RADIAL_BINS - 1, Math.floor(rMm));
+          } else {
+            mask[idx] = 0;
+            radialBin[idx] = -1;
+          }
+        }
+      }
+
+      const dishCount = dishIndices.length;
+
+      function getSafeNeighbor(x, y, dxCell, dyCell, centerIdx) {
+        const nx = x + dxCell;
+        const ny = y + dyCell;
+        if (nx < 0 || nx >= N || ny < 0 || ny >= N) return centerIdx;
+        const nIdx = ny * N + nx;
+        return mask[nIdx] ? nIdx : centerIdx;
+      }
+
+      for (let k = 0; k < dishCount; k++) {
+        const idx = dishIndices[k];
+        const x = idx % N;
+        const y = (idx / N) | 0;
+
+        nN[idx] = getSafeNeighbor(x, y, 0, -1, idx);
+        nS[idx] = getSafeNeighbor(x, y, 0, 1, idx);
+        nE[idx] = getSafeNeighbor(x, y, 1, 0, idx);
+        nW[idx] = getSafeNeighbor(x, y, -1, 0, idx);
+        nNE[idx] = getSafeNeighbor(x, y, 1, -1, idx);
+        nNW[idx] = getSafeNeighbor(x, y, -1, -1, idx);
+        nSE[idx] = getSafeNeighbor(x, y, 1, 1, idx);
+        nSW[idx] = getSafeNeighbor(x, y, -1, 1, idx);
+
+        // 預計算 8 鄰居各向同性無向邊（軸向權重 2/3，對角線權重 1/6）
+        if (x + 1 < N && mask[idx + 1]) {
+          edgeI.push(idx); edgeJ.push(idx + 1); edgeW.push(2.0 / 3.0);
+        }
+        if (y + 1 < N && mask[idx + N]) {
+          edgeI.push(idx); edgeJ.push(idx + N); edgeW.push(2.0 / 3.0);
+        }
+        if (x + 1 < N && y + 1 < N && mask[idx + N + 1]) {
+          edgeI.push(idx); edgeJ.push(idx + N + 1); edgeW.push(1.0 / 6.0);
+        }
+        if (x - 1 >= 0 && y + 1 < N && mask[idx + N - 1]) {
+          edgeI.push(idx); edgeJ.push(idx + N - 1); edgeW.push(1.0 / 6.0);
+        }
+      }
+
+      const edgeIArr = new Int32Array(edgeI);
+      const edgeJArr = new Int32Array(edgeJ);
+      const edgeWArr = new Float32Array(edgeW);
+      const numEdges = edgeIArr.length;
+
+      // 預計算每個 bin 的網格數
+      const binCounts = new Int32Array(RADIAL_BINS);
+      for (let k = 0; k < dishCount; k++) {
+        const b = radialBin[dishIndices[k]];
+        if (b >= 0) binCounts[b]++;
+      }
+
+      // 有限體積暫存緩衝區
+      const edgeRawFlux = new Float32Array(numEdges);
+      const cellOutflow = new Float32Array(SIZE);
+
+      /* =========================================================================
+         3. 雙菌種同步引擎與狀態
+         ========================================================================= */
+      function createEngine() {
+        return {
+          b: new Float32Array(SIZE),
+          bNext: new Float32Array(SIZE),
+          a: new Float32Array(SIZE),
+          aNext: new Float32Array(SIZE),
+          c: new Float32Array(SIZE),
+          cNext: new Float32Array(SIZE),
+          ph: new Float32Array(SIZE),
+          phNext: new Float32Array(SIZE),
+          o2: new Float32Array(SIZE),
+          o2Next: new Float32Array(SIZE),
+          initialBiomass: 1.0,
+          currentBiomass: 1.0,
+          zoiMm: 6.0
+        };
+      }
+
+      const engines = {
+        saureus: createEngine(),
+        ecoli: createEngine()
+      };
+
+      let penP = new Float32Array(SIZE);
+      let penPNext = new Float32Array(SIZE);
+
+      const state = {
+        activeStrain: 'saureus',
+        envView: 'penicillin', // 'penicillin' | 'signal' | 'nutrient' | 'ph' | 'o2'
+        biomassCmap: 'strain', // 'strain' | 'inferno'
+        inocMode: 'lawn',      // 'lawn' | 'discrete'
+        brushMm: 3.0,
+        running: true,
+        speed: 1.0,
+        step: 0,
+        time: 0.0, // hours
+        showSaureusCurve: true,
+        showEcoliCurve: true,
+        activePackName: BUILTIN_PACKS[0].name,
+        env: { ...BUILTIN_PACKS[0].env },
+        strains: {
+          saureus: { ...DEFAULT_STRAINS.saureus },
+          ecoli: { ...DEFAULT_STRAINS.ecoli }
+        },
+        history: [],
+        customPacks: []
+      };
+
+      /* =========================================================================
+         4. 色階 LUT
+         ========================================================================= */
+      function buildLUT(stops) {
+        const lut = new Uint8ClampedArray(256 * 3);
+        for (let i = 0; i < 256; i++) {
+          const t = i / 255;
+          let s = 0;
+          while (s < stops.length - 2 && t > stops[s + 1][0]) s++;
+          const [t0, c0] = stops[s];
+          const [t1, c1] = stops[s + 1];
+          const f = (t - t0) / (t1 - t0);
+          lut[i * 3] = Math.round(c0[0] + (c1[0] - c0[0]) * f);
+          lut[i * 3 + 1] = Math.round(c0[1] + (c1[1] - c0[1]) * f);
+          lut[i * 3 + 2] = Math.round(c0[2] + (c1[2] - c0[2]) * f);
+        }
+        return lut;
+      }
+
+      const LUT_SAUREUS = buildLUT([
+        [0.00, [8, 12, 22]],
+        [0.25, [110, 20, 48]],
+        [0.62, [251, 113, 133]],
+        [1.00, [255, 232, 236]]
+      ]);
+
+      const LUT_ECOLI = buildLUT([
+        [0.00, [8, 12, 22]],
+        [0.25, [14, 72, 108]],
+        [0.62, [56, 189, 248]],
+        [1.00, [224, 244, 255]]
+      ]);
+
+      const LUT_INFERNO = buildLUT([
+        [0.00, [4, 4, 12]],
+        [0.25, [74, 12, 107]],
+        [0.55, [195, 58, 78]],
+        [0.82, [249, 152, 14]],
+        [1.00, [252, 255, 164]]
+      ]);
+
+      const LUT_PENICILLIN = buildLUT([
+        [0.00, [8, 12, 22]],
+        [0.25, [49, 46, 129]],
+        [0.52, [126, 34, 206]],
+        [0.78, [217, 70, 239]],
+        [1.00, [254, 240, 138]]
+      ]);
+
+      const LUT_SIGNAL = buildLUT([
+        [0.00, [8, 12, 22]],
+        [0.35, [120, 53, 15]],
+        [0.70, [245, 158, 11]],
+        [1.00, [254, 243, 199]]
+      ]);
+
+      const LUT_NUTRIENT = buildLUT([
+        [0.00, [15, 23, 42]],
+        [0.38, [15, 118, 110]],
+        [0.72, [52, 211, 153]],
+        [1.00, [253, 230, 138]]
+      ]);
+
+      const LUT_PH = buildLUT([
+        [0.00, [239, 68, 68]],
+        [0.28, [245, 158, 11]],
+        [0.50, [16, 185, 129]],
+        [0.75, [59, 130, 246]],
+        [1.00, [139, 92, 246]]
+      ]);
+
+      const LUT_O2 = buildLUT([
+        [0.00, [8, 12, 22]],
+        [0.30, [30, 58, 138]],
+        [0.65, [14, 165, 233]],
+        [1.00, [224, 242, 254]]
+      ]);
+
+      /* =========================================================================
+         5. 9 點拉普拉斯、環境適應度、ZOI 計算與無棋盤格 PDE 步進
+         ========================================================================= */
+      function lap9(arr, idx) {
+        return (
+          4.0 * (arr[nN[idx]] + arr[nS[idx]] + arr[nE[idx]] + arr[nW[idx]]) +
+          (arr[nNE[idx]] + arr[nNW[idx]] + arr[nSE[idx]] + arr[nSW[idx]]) -
+          20.0 * arr[idx]
+        ) * INV_6DX2;
+      }
+
+      function calcTempFitness(T, sp) {
+        const diff = T - sp.T_opt;
+        const sig = diff > 0 ? sp.sigma_T_high : sp.sigma_T_low;
+        return Math.exp(-(diff * diff) / (2.0 * sig * sig));
+      }
+
+      function calcHumFitness(H, sp) {
+        const hn = Math.pow(Math.max(0, H), sp.nH);
+        const h50n = Math.pow(sp.H50, sp.nH);
+        return hn / (h50n + hn + 1e-9);
+      }
+
+      function calcPHFitness(pH, sp) {
+        const diff = pH - sp.pH_opt;
+        return Math.exp(-(diff * diff) / (2.0 * sp.sigma_pH * sp.sigma_pH));
+      }
+
+      function calcO2Fitness(o2) {
+        return 0.4 + 0.6 * (o2 / (10.0 + o2));
+      }
+
+      function initPenicillinDisk() {
+        const P0 = state.env.P0;
+        for (let k = 0; k < dishCount; k++) {
+          const idx = dishIndices[k];
+          const r = distMm[idx];
+          if (r <= DISK_RADIUS_MM) {
+            penP[idx] = P0;
+          } else {
+            // 初始於紙錠邊緣平滑過渡，避免階躍不連續
+            const d = r - DISK_RADIUS_MM;
+            penP[idx] = P0 * Math.exp(-(d * d) / (2.0 * 1.1 * 1.1));
+          }
+          penPNext[idx] = penP[idx];
+        }
+      }
+
+      function resetAndSeed(clearOnly = false) {
+        state.step = 0;
+        state.time = 0.0;
+        state.history = [];
+        initPenicillinDisk();
+
+        const seedField = new Float32Array(SIZE);
+
+        if (!clearOnly) {
+          if (state.inocMode === 'lawn') {
+            // Kirby-Bauer 標準菌苔塗抹：低頻平滑有機微起伏，零像素雜訊
+            const waveSpots = [];
+            for (let m = 0; m < 16; m++) {
+              const ang = Math.random() * Math.PI * 2;
+              const rad = Math.sqrt(Math.random()) * (R_PHYS * 0.88);
+              waveSpots.push({
+                x: Math.cos(ang) * rad,
+                y: Math.sin(ang) * rad,
+                amp: (Math.random() - 0.5) * 0.0045,
+                sig: 6.5 + Math.random() * 4.0
+              });
+            }
+            for (let k = 0; k < dishCount; k++) {
+              const idx = dishIndices[k];
+              if (distMm[idx] <= DISK_RADIUS_MM) {
+                seedField[idx] = 0.0;
+                continue;
+              }
+              const xMm = ((idx % N) - HALF) * DX;
+              const yMm = (((idx / N) | 0) - HALF) * DX;
+              let val = 0.012;
+              for (let m = 0; m < waveSpots.length; m++) {
+                const w = waveSpots[m];
+                const d2 = (xMm - w.x) * (xMm - w.x) + (yMm - w.y) * (yMm - w.y);
+                val += w.amp * Math.exp(-d2 / (2.0 * w.sig * w.sig));
+              }
+              seedField[idx] = Math.max(0.006, val);
+            }
+          } else {
+            // 離散菌落播種：20 個平滑高斯菌落 (sigma = 2.6 mm, r > 5 mm)
+            const cols = [];
+            for (let m = 0; m < 20; m++) {
+              const ang = Math.random() * Math.PI * 2;
+              const rad = 5.5 + Math.sqrt(Math.random()) * (R_PHYS - 9.0);
+              cols.push({
+                x: Math.cos(ang) * rad,
+                y: Math.sin(ang) * rad,
+                amp: 0.045 + Math.random() * 0.025
+              });
+            }
+            for (let k = 0; k < dishCount; k++) {
+              const idx = dishIndices[k];
+              if (distMm[idx] <= DISK_RADIUS_MM) {
+                seedField[idx] = 0.0;
+                continue;
+              }
+              const xMm = ((idx % N) - HALF) * DX;
+              const yMm = (((idx / N) | 0) - HALF) * DX;
+              let val = 0.0;
+              for (let m = 0; m < cols.length; m++) {
+                const c = cols[m];
+                const d2 = (xMm - c.x) * (xMm - c.x) + (yMm - c.y) * (yMm - c.y);
+                val += c.amp * Math.exp(-d2 / (2.0 * 2.6 * 2.6));
+              }
+              seedField[idx] = Math.min(0.4, val);
+            }
+          }
+        }
+
+        ['saureus', 'ecoli'].forEach((id) => {
+          const eng = engines[id];
+          let sumB = 0;
+          for (let k = 0; k < dishCount; k++) {
+            const idx = dishIndices[k];
+            const bv = seedField[idx];
+            eng.b[idx] = bv;
+            eng.bNext[idx] = bv;
+            eng.a[idx] = bv;
+            eng.aNext[idx] = bv;
+            eng.c[idx] = 1.0;
+            eng.cNext[idx] = 1.0;
+            eng.ph[idx] = state.env.envPH;
+            eng.phNext[idx] = state.env.envPH;
+            eng.o2[idx] = state.env.envO2;
+            eng.o2Next[idx] = state.env.envO2;
+            sumB += bv;
+          }
+          eng.initialBiomass = sumB > 1e-4 ? sumB : 1.0;
+          eng.currentBiomass = sumB;
+          eng.zoiMm = 6.0;
+        });
+
+        state.history.push({
+          t: 0.0,
+          saureus: clearOnly ? 0 : 100.0,
+          ecoli: clearOnly ? 0 : 100.0
+        });
+
+        renderAll();
+      }
+
+      function computeRadialProfileAndZOI(id) {
+        const eng = engines[id];
+        const sumB = new Float64Array(RADIAL_BINS);
+        let totalB = 0;
+
+        for (let k = 0; k < dishCount; k++) {
+          const idx = dishIndices[k];
+          const bv = eng.b[idx];
+          totalB += bv;
+          const bin = radialBin[idx];
+          if (bin >= 0) sumB[bin] += bv;
+        }
+        eng.currentBiomass = totalB;
+
+        const profB = new Float64Array(RADIAL_BINS);
+        let maxOuterB = 0;
+        for (let r = 0; r < RADIAL_BINS; r++) {
+          profB[r] = binCounts[r] > 0 ? sumB[r] / binCounts[r] : 0;
+          if (r >= 6 && profB[r] > maxOuterB) {
+            maxOuterB = profB[r];
+          }
+        }
+
+        // ZOI 量測：外圍菌苔 max_outer_b > 0.08 時，尋找 b(r) 跨越 0.25 * max_outer_b 的半徑
+        if (maxOuterB <= 0.08) {
+          eng.zoiMm = 6.0;
+        } else {
+          const threshold = 0.25 * maxOuterB;
+          let zoiRadius = DISK_RADIUS_MM;
+          for (let r = 3; r < RADIAL_BINS; r++) {
+            if (profB[r] >= threshold) {
+              if (r > 3 && profB[r] > profB[r - 1]) {
+                const frac = (threshold - profB[r - 1]) / (profB[r] - profB[r - 1]);
+                zoiRadius = Math.max(DISK_RADIUS_MM, (r - 1) + frac + 0.5);
+              } else {
+                zoiRadius = Math.max(DISK_RADIUS_MM, r + 0.5);
+              }
+              break;
+            }
+            if (r === RADIAL_BINS - 1) {
+              zoiRadius = R_PHYS;
+            }
+          }
+          eng.zoiMm = Math.max(6.0, zoiRadius * 2.0);
+        }
+
+        return profB;
+      }
+
+      function stepSubDt(subDt, currentTime) {
+        const { temp, hum, envPH, envO2, P0, Dp, lambdaP, Da } = state.env;
+
+        // 1. 盤尼西林徑向擴散與自然降解 (9 點各向同性拉普拉斯)
+        for (let k = 0; k < dishCount; k++) {
+          const idx = dishIndices[k];
+          const pVal = penP[idx];
+          let nextP = pVal + subDt * (Dp * lap9(penP, idx) - lambdaP * pVal);
+          if (currentTime <= DISK_RELEASE_HOURS && distMm[idx] <= DISK_RADIUS_MM) {
+            nextP = P0;
+          }
+          penPNext[idx] = nextP > 0 ? nextP : 0;
+        }
+        const tmpP = penP;
+        penP = penPNext;
+        penPNext = tmpP;
+
+        // 2. 兩菌種同步推進
+        const humMob = Math.pow(hum / 100.0, 1.5);
+        const humChi = Math.pow(hum / 100.0, 1.2);
+
+        ['saureus', 'ecoli'].forEach((id) => {
+          const eng = engines[id];
+          const sp = state.strains[id];
+          const fT = calcTempFitness(temp, sp);
+          const fH = calcHumFitness(hum, sp);
+          const fBase = fT * fH;
+          const dbEff = sp.Db * humMob;
+          const chiEff = sp.chi * humChi;
+          const psiRatio = -sp.psi_min / sp.mu_max;
+          const muMinusPsi = sp.mu_max - sp.psi_min;
+          const invMic = 1.0 / Math.max(0.01, sp.MIC);
+
+          const b = eng.b;
+          const bNext = eng.bNext;
+          const a = eng.a;
+          const aNext = eng.aNext;
+          const c = eng.c;
+          const cNext = eng.cNext;
+          const ph = eng.ph;
+          const phNext = eng.phNext;
+          const o2 = eng.o2;
+          const o2Next = eng.o2Next;
+
+          // (A) 擴散 + Regoes (2004) 藥效反應 + 訊號場 a + 微環境場 (c, pH, O2)
+          for (let k = 0; k < dishCount; k++) {
+            const idx = dishIndices[k];
+            const bv = b[idx];
+            const av = a[idx];
+            const cv = c[idx];
+            const phv = ph[idx];
+            const o2v = o2[idx];
+            const pv = penP[idx];
+
+            const E = fBase * calcPHFitness(phv, sp) * calcO2Fitness(o2v);
+            const mC = cv / (K_C + cv);
+            const crowd = bv < K_CAP ? (1.0 - bv / K_CAP) : 0.0;
+
+            let killTerm = 0.0;
+            if (pv > 1e-6) {
+              const ratio = Math.pow(pv * invMic, sp.kappa);
+              killTerm = (muMinusPsi * ratio) / (ratio + psiRatio);
+            }
+
+            const dbReact = mC * E * (sp.mu_max * crowd - killTerm) * bv - D_STRESS * (1.0 - E) * bv;
+            let nb = bv + subDt * (dbEff * lap9(b, idx) + dbReact);
+            bNext[idx] = nb > 0 ? nb : 0;
+
+            let na = av + subDt * (Da * lap9(a, idx) + K_A * bv - LAMBDA_A * av);
+            aNext[idx] = na > 0 ? na : 0;
+
+            let nc = cv + subDt * (D_C * lap9(c, idx) - Q_C * sp.mu_max * E * mC * crowd * bv + S_C * (1.0 - cv));
+            cNext[idx] = nc > 0 ? (nc > 1.0 ? 1.0 : nc) : 0;
+
+            let nph = phv + subDt * (D_PH * lap9(ph, idx) - sp.alpha_acid * mC * bv + BETA_BUF * (envPH - phv));
+            phNext[idx] = Math.min(9.8, Math.max(4.0, nph));
+
+            let no2 = o2v + subDt * (D_O2 * lap9(o2, idx) - Q_O2 * E * mC * (o2v / (5.0 + o2v)) * bv + K_LA * (envO2 - o2v));
+            o2Next[idx] = Math.min(100.0, Math.max(0.0, no2));
+          }
+
+          // (B) Painter & Hillen (2002) 8 鄰居各向同性迎風有限體積聚集通量（嚴格守恆無棋盤格）
+          if (chiEff > 1e-5) {
+            cellOutflow.fill(0);
+            for (let e = 0; e < numEdges; e++) {
+              const i = edgeIArr[e];
+              const j = edgeJArr[e];
+              const gradA = (aNext[j] - aNext[i]) * INV_DX;
+              if (gradA > 0) {
+                const crowdJ = bNext[j] < K_CAP ? (1.0 - bNext[j] / K_CAP) : 0.0;
+                const fl = subDt * chiEff * gradA * edgeWArr[e] * bNext[i] * crowdJ;
+                edgeRawFlux[e] = fl;
+                cellOutflow[i] += fl;
+              } else if (gradA < 0) {
+                const crowdI = bNext[i] < K_CAP ? (1.0 - bNext[i] / K_CAP) : 0.0;
+                const fl = subDt * chiEff * (-gradA) * edgeWArr[e] * bNext[j] * crowdI;
+                edgeRawFlux[e] = -fl;
+                cellOutflow[j] += fl;
+              } else {
+                edgeRawFlux[e] = 0;
+              }
+            }
+
+            for (let e = 0; e < numEdges; e++) {
+              const raw = edgeRawFlux[e];
+              if (raw === 0) continue;
+              const i = edgeIArr[e];
+              const j = edgeJArr[e];
+              if (raw > 0) {
+                const maxOut = 0.25 * bNext[i];
+                const scale = cellOutflow[i] > maxOut && cellOutflow[i] > 0 ? maxOut / cellOutflow[i] : 1.0;
+                const dm = raw * scale;
+                bNext[i] -= dm;
+                bNext[j] += dm;
+              } else {
+                const flow = -raw;
+                const maxOut = 0.25 * bNext[j];
+                const scale = cellOutflow[j] > maxOut && cellOutflow[j] > 0 ? maxOut / cellOutflow[j] : 1.0;
+                const dm = flow * scale;
+                bNext[j] -= dm;
+                bNext[i] += dm;
+              }
+            }
+          }
+
+          // 交換雙緩衝
+          eng.b = bNext; eng.bNext = b;
+          eng.a = aNext; eng.aNext = a;
+          eng.c = cNext; eng.cNext = c;
+          eng.ph = phNext; eng.phNext = ph;
+          eng.o2 = o2Next; eng.o2Next = o2;
+        });
+      }
+
+      function advanceSimSteps(steps) {
+        const maxD = Math.max(
+          state.env.Dp,
+          state.env.Da,
+          D_C,
+          D_PH,
+          D_O2,
+          state.strains.ecoli.Db,
+          state.strains.saureus.Db
+        );
+        const subSteps = Math.max(1, Math.ceil((maxD * BASE_DT / (DX * DX)) / 0.14));
+        const subDt = BASE_DT / subSteps;
+
+        for (let s = 0; s < steps; s++) {
+          for (let sub = 0; sub < subSteps; sub++) {
+            stepSubDt(subDt, state.time + sub * subDt);
+          }
+          state.step++;
+          state.time += BASE_DT;
+        }
+
+        computeRadialProfileAndZOI('saureus');
+        computeRadialProfileAndZOI('ecoli');
+
+        const rS = (engines.saureus.currentBiomass / engines.saureus.initialBiomass) * 100.0;
+        const rE = (engines.ecoli.currentBiomass / engines.ecoli.initialBiomass) * 100.0;
+        state.history.push({ t: state.time, saureus: rS, ecoli: rE });
+        if (state.history.length > 500) state.history.shift();
+      }
+
+      /* =========================================================================
+         6. DOM 快取與高解析度平滑 Canvas 渲染
+         ========================================================================= */
+      const el = {
+        statTime: document.getElementById('statTime'),
+        statZoi: document.getElementById('statZoi'),
+        statStep: document.getElementById('statStep'),
+        statFps: document.getElementById('statFps'),
+
+        btnSelectSaureus: document.getElementById('btnSelectSaureus'),
+        btnSelectEcoli: document.getElementById('btnSelectEcoli'),
+        cardZoiSaureus: document.getElementById('cardZoiSaureus'),
+        cardRatioSaureus: document.getElementById('cardRatioSaureus'),
+        cardZoiEcoli: document.getElementById('cardZoiEcoli'),
+        cardRatioEcoli: document.getElementById('cardRatioEcoli'),
+
+        btnPlayPause: document.getElementById('btnPlayPause'),
+        btnStep1h: document.getElementById('btnStep1h'),
+        btnReseed: document.getElementById('btnReseed'),
+        btnClear: document.getElementById('btnClear'),
+        selectSpeed: document.getElementById('selectSpeed'),
+        inocBtns: document.querySelectorAll('[data-inoc]'),
+        cmapBtns: document.querySelectorAll('[data-cmap]'),
+        envBtns: document.querySelectorAll('[data-view]'),
+        slBrush: document.getElementById('slBrush'),
+        valBrush: document.getElementById('valBrush'),
+
+        leftDishDot: document.getElementById('leftDishDot'),
+        leftDishTitle: document.getElementById('leftDishTitle'),
+        leftDishOverlay: document.getElementById('leftDishOverlay'),
+        colorbarBacteria: document.getElementById('colorbarBacteria'),
+
+        rightDishDot: document.getElementById('rightDishDot'),
+        rightDishTitle: document.getElementById('rightDishTitle'),
+        rightDishOverlay: document.getElementById('rightDishOverlay'),
+        colorbarEnv: document.getElementById('colorbarEnv'),
+        colorbarEnvTicks: document.getElementById('colorbarEnvTicks'),
+
+        canvasBacteria: document.getElementById('canvasBacteria'),
+        canvasEnv: document.getElementById('canvasEnv'),
+        canvasRadial: document.getElementById('canvasRadial'),
+        canvasRatio: document.getElementById('canvasRatio'),
+        probeReadout: document.getElementById('probeReadout'),
+        radialStatsText: document.getElementById('radialStatsText'),
+
+        chkShowSaureus: document.getElementById('chkShowSaureus'),
+        chkShowEcoli: document.getElementById('chkShowEcoli'),
+        ratioValSaureus: document.getElementById('ratioValSaureus'),
+        ratioValEcoli: document.getElementById('ratioValEcoli'),
+
+        presetList: document.getElementById('presetList'),
+        activePackBadge: document.getElementById('activePackBadge'),
+        inputPackName: document.getElementById('inputPackName'),
+        btnSavePack: document.getElementById('btnSavePack'),
+        customPackList: document.getElementById('customPackList'),
+        btnCopyJson: document.getElementById('btnCopyJson'),
+        btnExportJson: document.getElementById('btnExportJson'),
+        btnImportJson: document.getElementById('btnImportJson'),
+        fileImportJson: document.getElementById('fileImportJson'),
+
+        btnResetDefaults: document.getElementById('btnResetDefaults'),
+        btnResetStrain: document.getElementById('btnResetStrain'),
+        strainTuneTitle: document.getElementById('strainTuneTitle'),
+        toast: document.getElementById('toast')
+      };
+
+      const ctxBac = el.canvasBacteria.getContext('2d');
+      const ctxEnv = el.canvasEnv.getContext('2d');
+      const ctxRad = el.canvasRadial.getContext('2d');
+      const ctxRat = el.canvasRatio.getContext('2d');
+
+      const offBac = document.createElement('canvas');
+      offBac.width = N; offBac.height = N;
+      const offCtxBac = offBac.getContext('2d');
+      const imgBac = offCtxBac.createImageData(N, N);
+
+      const offEnv = document.createElement('canvas');
+      offEnv.width = N; offEnv.height = N;
+      const offCtxEnv = offEnv.getContext('2d');
+      const imgEnv = offCtxEnv.createImageData(N, N);
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+      }
+
+      function renderDishes() {
+        const id = state.activeStrain;
+        const eng = engines[id];
+        const sp = state.strains[id];
+        const bacLUT = state.biomassCmap === 'inferno'
+          ? LUT_INFERNO
+          : (id === 'ecoli' ? LUT_ECOLI : LUT_SAUREUS);
+
+        const dB = imgBac.data;
+        const dE = imgEnv.data;
+        const logDenom = Math.log(1.0 + Math.max(state.env.P0, 80.0) / 0.08);
+
+        for (let i = 0; i < SIZE; i++) {
+          const o = i << 2;
+          if (!mask[i]) {
+            dB[o] = 8; dB[o + 1] = 12; dB[o + 2] = 22; dB[o + 3] = 255;
+            dE[o] = 8; dE[o + 1] = 12; dE[o + 2] = 22; dE[o + 3] = 255;
+            continue;
+          }
+
+          const bIdx = Math.min(255, Math.max(0, Math.round((eng.b[i] / K_CAP) * 255))) * 3;
+          dB[o] = bacLUT[bIdx];
+          dB[o + 1] = bacLUT[bIdx + 1];
+          dB[o + 2] = bacLUT[bIdx + 2];
+          dB[o + 3] = 255;
+
+          let eIdx = 0;
+          let lut = LUT_PENICILLIN;
+          if (state.envView === 'penicillin') {
+            const norm = Math.log(1.0 + Math.max(0, penP[i]) / 0.08) / logDenom;
+            eIdx = Math.min(255, Math.max(0, Math.round(norm * 255))) * 3;
+            lut = LUT_PENICILLIN;
+          } else if (state.envView === 'signal') {
+            eIdx = Math.min(255, Math.max(0, Math.round((eng.a[i] / K_CAP) * 255))) * 3;
+            lut = LUT_SIGNAL;
+          } else if (state.envView === 'nutrient') {
+            eIdx = Math.min(255, Math.max(0, Math.round(eng.c[i] * 255))) * 3;
+            lut = LUT_NUTRIENT;
+          } else if (state.envView === 'ph') {
+            eIdx = Math.min(255, Math.max(0, Math.round(((eng.ph[i] - 4.0) / 6.0) * 255))) * 3;
+            lut = LUT_PH;
+          } else {
+            eIdx = Math.min(255, Math.max(0, Math.round((eng.o2[i] / 100.0) * 255))) * 3;
+            lut = LUT_O2;
+          }
+          dE[o] = lut[eIdx];
+          dE[o + 1] = lut[eIdx + 1];
+          dE[o + 2] = lut[eIdx + 2];
+          dE[o + 3] = 255;
+        }
+
+        offCtxBac.putImageData(imgBac, 0, 0);
+        offCtxEnv.putImageData(imgEnv, 0, 0);
+
+        const cw = el.canvasBacteria.width;
+        const ch = el.canvasBacteria.height;
+        const cx = cw / 2;
+        const cy = ch / 2;
+        const dishPx = (R_GRID / (N / 2)) * (cw / 2);
+        const mmToPx = dishPx / R_PHYS;
+
+        // 繪製左培養皿（平滑雙線性插值）
+        ctxBac.save();
+        ctxBac.clearRect(0, 0, cw, ch);
+        ctxBac.beginPath();
+        ctxBac.arc(cx, cy, dishPx, 0, Math.PI * 2);
+        ctxBac.clip();
+        ctxBac.imageSmoothingEnabled = true;
+        ctxBac.imageSmoothingQuality = 'high';
+        ctxBac.drawImage(offBac, 0, 0, cw, ch);
+
+        // 同心刻度 (15mm, 30mm)
+        ctxBac.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctxBac.lineWidth = 1;
+        [15, 30].forEach((mm) => {
+          ctxBac.beginPath();
+          ctxBac.arc(cx, cy, mm * mmToPx, 0, Math.PI * 2);
+          ctxBac.stroke();
+        });
+
+        // 抑菌圈 ZOI 虛線環
+        if (eng.zoiMm > 6.5) {
+          ctxBac.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+          ctxBac.lineWidth = 1.6;
+          ctxBac.setLineDash([5, 4]);
+          ctxBac.beginPath();
+          ctxBac.arc(cx, cy, (eng.zoiMm / 2) * mmToPx, 0, Math.PI * 2);
+          ctxBac.stroke();
+          ctxBac.setLineDash([]);
+        }
+
+        // 中心 6 mm 白色濾紙藥片
+        ctxBac.fillStyle = '#f8fafc';
+        ctxBac.beginPath();
+        ctxBac.arc(cx, cy, DISK_RADIUS_MM * mmToPx, 0, Math.PI * 2);
+        ctxBac.fill();
+        ctxBac.strokeStyle = '#94a3b8';
+        ctxBac.lineWidth = 1.2;
+        ctxBac.stroke();
+        ctxBac.restore();
+
+        // 繪製右培養皿
+        ctxEnv.save();
+        ctxEnv.clearRect(0, 0, cw, ch);
+        ctxEnv.beginPath();
+        ctxEnv.arc(cx, cy, dishPx, 0, Math.PI * 2);
+        ctxEnv.clip();
+        ctxEnv.imageSmoothingEnabled = true;
+        ctxEnv.imageSmoothingQuality = 'high';
+        ctxEnv.drawImage(offEnv, 0, 0, cw, ch);
+
+        // 同心刻度
+        ctxEnv.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctxEnv.lineWidth = 1;
+        [15, 30].forEach((mm) => {
+          ctxEnv.beginPath();
+          ctxEnv.arc(cx, cy, mm * mmToPx, 0, Math.PI * 2);
+          ctxEnv.stroke();
+        });
+
+        // 盤尼西林視圖：繪製當前菌種 P = MIC 等高線虛線環
+        if (state.envView === 'penicillin') {
+          let micRadiusMm = 0;
+          for (let r = 3; r < RADIAL_BINS; r++) {
+            const probeX = Math.min(N - 1, Math.round(HALF + r / DX));
+            const probeIdx = Math.round(HALF) * N + probeX;
+            if (mask[probeIdx] && penP[probeIdx] >= sp.MIC) {
+              micRadiusMm = r;
+            }
+          }
+          if (micRadiusMm >= DISK_RADIUS_MM) {
+            ctxEnv.strokeStyle = '#fde047';
+            ctxEnv.lineWidth = 1.8;
+            ctxEnv.setLineDash([5, 4]);
+            ctxEnv.beginPath();
+            ctxEnv.arc(cx, cy, micRadiusMm * mmToPx, 0, Math.PI * 2);
+            ctxEnv.stroke();
+            ctxEnv.setLineDash([]);
+          }
+        }
+
+        // 中心 6 mm 白色濾紙藥片
+        ctxEnv.fillStyle = '#f8fafc';
+        ctxEnv.beginPath();
+        ctxEnv.arc(cx, cy, DISK_RADIUS_MM * mmToPx, 0, Math.PI * 2);
+        ctxEnv.fill();
+        ctxEnv.strokeStyle = '#94a3b8';
+        ctxEnv.lineWidth = 1.2;
+        ctxEnv.stroke();
+        ctxEnv.restore();
+      }
+
+      function renderRadialChart(profB) {
+        const w = el.canvasRadial.width;
+        const h = el.canvasRadial.height;
+        const ctx = ctxRad;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#0d1320';
+        ctx.fillRect(0, 0, w, h);
+
+        const sumP = new Float64Array(RADIAL_BINS);
+        for (let k = 0; k < dishCount; k++) {
+          const idx = dishIndices[k];
+          const bin = radialBin[idx];
+          if (bin >= 0) sumP[bin] += penP[idx];
+        }
+        const profP = new Float64Array(RADIAL_BINS);
+        for (let r = 0; r < RADIAL_BINS; r++) {
+          profP[r] = binCounts[r] > 0 ? sumP[r] / binCounts[r] : 0;
+        }
+
+        const sp = state.strains[state.activeStrain];
+        const eng = engines[state.activeStrain];
+        const zoiR = eng.zoiMm / 2.0;
+
+        el.radialStatsText.textContent =
+          `P(0): ${profP[0].toFixed(1)} μg/mL · MIC: ${sp.MIC.toFixed(2)} · ZOI 半徑: ${zoiR.toFixed(1)} mm`;
+
+        const padL = 52, padR = 46, padT = 18, padB = 26;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const logMax = Math.log(1.0 + Math.max(state.env.P0, 80.0) / 0.08);
+        const pToY = (pVal) => padT + plotH * (1.0 - Math.min(1.0, Math.log(1.0 + Math.max(0, pVal) / 0.08) / logMax));
+        const bToY = (bVal) => padT + plotH * (1.0 - Math.min(1.0, bVal / K_CAP));
+        const rToX = (rMm) => padL + (rMm / R_PHYS) * plotW;
+
+        // 網格
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 3; g++) {
+          const gy = padT + (plotH * g) / 3;
+          ctx.beginPath();
+          ctx.moveTo(padL, gy);
+          ctx.lineTo(w - padR, gy);
+          ctx.stroke();
+        }
+
+        // 6 mm 藥片陰影 (r <= 3 mm)
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.12)';
+        ctx.fillRect(padL, padT, rToX(DISK_RADIUS_MM) - padL, plotH);
+
+        // MIC 水平虛線
+        const micY = pToY(sp.MIC);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, micY);
+        ctx.lineTo(w - padR, micY);
+        ctx.stroke();
+        ctx.restore();
+
+        // ZOI 半徑垂直虛線
+        if (eng.zoiMm > 6.5) {
+          const zx = rToX(zoiR);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(zx, padT);
+          ctx.lineTo(zx, padT + plotH);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 盤尼西林對數曲線 (紫紅)
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let r = 0; r < RADIAL_BINS; r++) {
+          const x = rToX(r + 0.5);
+          const y = pToY(profP[r]);
+          if (r === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // 菌種密度曲線
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let r = 0; r < RADIAL_BINS; r++) {
+          const x = rToX(r + 0.5);
+          const y = bToY(profB[r]);
+          if (r === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // 標籤
+        ctx.font = '11px ui-monospace, monospace';
+        ctx.fillStyle = '#e9d5ff';
+        ctx.textAlign = 'right';
+        ctx.fillText(Math.round(Math.max(state.env.P0, 80)) + 'μg', padL - 6, padT + 4);
+        ctx.fillText('0', padL - 6, padT + plotH + 3);
+
+        ctx.fillStyle = sp.color;
+        ctx.textAlign = 'left';
+        ctx.fillText('b=1.0', w - padR + 6, padT + 4);
+        ctx.fillText('0.0', w - padR + 6, padT + plotH + 3);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'left';
+        ctx.fillText('r = 0 mm (藥片中心)', padL, h - 7);
+        ctx.textAlign = 'right';
+        ctx.fillText('r = 45 mm (皿邊緣)', w - padR, h - 7);
+      }
+
+      function renderRatioChart() {
+        const w = el.canvasRatio.width;
+        const h = el.canvasRatio.height;
+        const ctx = ctxRat;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#0d1320';
+        ctx.fillRect(0, 0, w, h);
+
+        const hist = state.history;
+        const padL = 56, padR = 18, padT = 18, padB = 28;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        let yMax = 150;
+        for (let i = 0; i < hist.length; i++) {
+          if (state.showSaureusCurve && hist[i].saureus > yMax) yMax = hist[i].saureus;
+          if (state.showEcoliCurve && hist[i].ecoli > yMax) yMax = hist[i].ecoli;
+        }
+        yMax = Math.ceil(yMax / 50) * 50;
+        const tMax = Math.max(4.0, hist.length > 0 ? hist[hist.length - 1].t : 4.0);
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.font = '11px ui-monospace, monospace';
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'right';
+        for (let g = 0; g <= 4; g++) {
+          const val = (yMax * (4 - g)) / 4;
+          const gy = padT + (plotH * g) / 4;
+          ctx.beginPath();
+          ctx.moveTo(padL, gy);
+          ctx.lineTo(w - padR, gy);
+          ctx.stroke();
+          ctx.fillText(Math.round(val) + '%', padL - 7, gy + 4);
+        }
+
+        // 100% 基準線
+        const y100 = padT + plotH * (1.0 - 100.0 / yMax);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.55)';
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, y100);
+        ctx.lineTo(w - padR, y100);
+        ctx.stroke();
+        ctx.restore();
+
+        if (state.showEcoliCurve && hist.length > 1) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i < hist.length; i++) {
+            const x = padL + (hist[i].t / tMax) * plotW;
+            const y = padT + plotH * (1.0 - Math.min(1.0, hist[i].ecoli / yMax));
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        if (state.showSaureusCurve && hist.length > 1) {
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i < hist.length; i++) {
+            const x = padL + (hist[i].t / tMax) * plotW;
+            const y = padT + plotH * (1.0 - Math.min(1.0, hist[i].saureus / yMax));
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'left';
+        ctx.fillText('t = 0.0 h', padL, h - 7);
+        ctx.textAlign = 'right';
+        ctx.fillText('t = ' + tMax.toFixed(1) + ' h', w - padR, h - 7);
+      }
+
+      function updateReadouts() {
+        const rS = (engines.saureus.currentBiomass / engines.saureus.initialBiomass) * 100.0;
+        const rE = (engines.ecoli.currentBiomass / engines.ecoli.initialBiomass) * 100.0;
+        const activeEng = engines[state.activeStrain];
+
+        el.statTime.textContent = state.time.toFixed(2) + ' h';
+        el.statZoi.textContent = activeEng.zoiMm.toFixed(1) + ' mm';
+        el.statStep.textContent = state.step;
+
+        el.cardZoiSaureus.textContent = engines.saureus.zoiMm.toFixed(1) + ' mm';
+        el.cardRatioSaureus.textContent = rS.toFixed(1) + '%';
+        el.cardZoiEcoli.textContent = engines.ecoli.zoiMm.toFixed(1) + ' mm';
+        el.cardRatioEcoli.textContent = rE.toFixed(1) + '%';
+
+        el.leftDishOverlay.textContent = `ZOI = ${activeEng.zoiMm.toFixed(1)} mm · 6 mm 藥片`;
+        el.ratioValSaureus.textContent = `${rS.toFixed(1)}% (${(rS / 100).toFixed(2)}×)`;
+        el.ratioValEcoli.textContent = `${rE.toFixed(1)}% (${(rE / 100).toFixed(2)}×)`;
+      }
+
+      function renderAll() {
+        const profActive = computeRadialProfileAndZOI(state.activeStrain);
+        renderDishes();
+        renderRadialChart(profActive);
+        renderRatioChart();
+        updateReadouts();
+      }
+
+      /* =========================================================================
+         7. UI 同步、環境包與滑桿綁定
+         ========================================================================= */
+      function syncStrainUI() {
+        const id = state.activeStrain;
+        const sp = state.strains[id];
+
+        el.btnSelectSaureus.className = 'strain-card-btn' + (id === 'saureus' ? ' active-saureus' : '');
+        el.btnSelectEcoli.className = 'strain-card-btn' + (id === 'ecoli' ? ' active-ecoli' : '');
+
+        el.leftDishDot.style.background = sp.color;
+        el.leftDishTitle.textContent = `${sp.name} b(x, y, t)`;
+        el.strainTuneTitle.textContent = `3. 菌種移動與聚集微調 (${sp.sci})`;
+
+        if (state.biomassCmap === 'inferno') {
+          el.colorbarBacteria.style.background = 'linear-gradient(90deg, #04040c, #4a0c6b, #c33a4e, #f9980e, #fcffa4)';
+        } else {
+          el.colorbarBacteria.style.background = id === 'ecoli'
+            ? 'linear-gradient(90deg, #080c16, #0e486c, #38bdf8, #e0f4ff)'
+            : 'linear-gradient(90deg, #080c16, #6e1430, #fb7185, #ffe8ec)';
+        }
+
+        syncSliders();
+      }
+
+      function syncEnvViewUI() {
+        el.envBtns.forEach((b) => b.classList.toggle('active', b.dataset.view === state.envView));
+        if (state.envView === 'penicillin') {
+          el.rightDishDot.style.background = 'var(--penicillin)';
+          el.rightDishTitle.textContent = '盤尼西林 P(x, y, t)';
+          el.rightDishOverlay.textContent = '對數色階 · 黃虛線圈 = 當前菌種 MIC';
+          el.colorbarEnv.style.background = 'linear-gradient(90deg, #080c16, #312e81, #7e22ce, #d946ef, #fef08a)';
+          el.colorbarEnvTicks.innerHTML = `<span>0</span><span>0.12</span><span>1</span><span>10</span><span>${Math.round(Math.max(state.env.P0, 80))} μg/mL</span>`;
+        } else if (state.envView === 'signal') {
+          el.rightDishDot.style.background = 'var(--signal)';
+          el.rightDishTitle.textContent = '訊號聚集場 a(x, y, t)';
+          el.rightDishOverlay.textContent = 'Keller-Segel 擴散趨化訊號場';
+          el.colorbarEnv.style.background = 'linear-gradient(90deg, #080c16, #78350f, #f59e0b, #fef3c7)';
+          el.colorbarEnvTicks.innerHTML = '<span>0.0</span><span>0.5</span><span>1.0</span>';
+        } else if (state.envView === 'nutrient') {
+          el.rightDishDot.style.background = 'var(--emerald)';
+          el.rightDishTitle.textContent = '營養鹽 c(x, y, t)';
+          el.rightDishOverlay.textContent = 'Monod 消耗與瓊脂擴散補充';
+          el.colorbarEnv.style.background = 'linear-gradient(90deg, #0f172a, #0f766e, #34d399, #fde68a)';
+          el.colorbarEnvTicks.innerHTML = '<span>0.0 (耗盡)</span><span>0.5</span><span>1.0 (充足)</span>';
+        } else if (state.envView === 'ph') {
+          el.rightDishDot.style.background = '#f59e0b';
+          el.rightDishTitle.textContent = '酸鹼場 pH(x, y, t)';
+          el.rightDishOverlay.textContent = '代謝產酸與緩衝液平衡';
+          el.colorbarEnv.style.background = 'linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6)';
+          el.colorbarEnvTicks.innerHTML = '<span>4.0</span><span>7.0</span><span>10.0</span>';
+        } else {
+          el.rightDishDot.style.background = 'var(--ecoli)';
+          el.rightDishTitle.textContent = '含氧場 O₂(x, y, t)';
+          el.rightDishOverlay.textContent = '菌落呼吸耗氧與表面溶氧';
+          el.colorbarEnv.style.background = 'linear-gradient(90deg, #080c16, #1e3a8a, #0ea5e9, #e0f2fe)';
+          el.colorbarEnvTicks.innerHTML = '<span>0%</span><span>50%</span><span>100%</span>';
+        }
+      }
+
+      function syncSliders() {
+        const e = state.env;
+        const sp = state.strains[state.activeStrain];
+        const setSl = (id, vid, v, txt) => {
+          document.getElementById(id).value = v;
+          document.getElementById(vid).textContent = txt;
+        };
+
+        setSl('slP0', 'valP0', e.P0, String(Math.round(e.P0)));
+        setSl('slDp', 'valDp', e.Dp, e.Dp.toFixed(2));
+        setSl('slLambdaP', 'valLambdaP', e.lambdaP, e.lambdaP.toFixed(3));
+
+        setSl('slTemp', 'valTemp', e.temp, e.temp.toFixed(1) + '°C');
+        setSl('slEnvPH', 'valEnvPH', e.envPH, e.envPH.toFixed(1));
+        setSl('slEnvO2', 'valEnvO2', e.envO2, Math.round(e.envO2) + '%');
+        setSl('slHum', 'valHum', e.hum, Math.round(e.hum) + '%');
+
+        setSl('slDb', 'valDb', sp.Db, sp.Db.toFixed(3));
+        setSl('slChi', 'valChi', sp.chi, sp.chi.toFixed(2));
+        setSl('slDa', 'valDa', e.Da, e.Da.toFixed(2));
+        setSl('slMic', 'valMic', sp.MIC, sp.MIC.toFixed(2));
+      }
+
+      function renderPresetButtons() {
+        el.presetList.innerHTML = BUILTIN_PACKS.map((p) => `
+          <button type="button" class="preset-btn ${state.activePackName === p.name ? 'active' : ''}" data-pack-id="${p.id}">
+            <span class="preset-title">${p.name}</span>
+            <span class="preset-meta">${p.desc}</span>
+          </button>
+        `).join('');
+        el.activePackBadge.textContent = state.activePackName;
+      }
+
+      function loadCustomPacks() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          state.customPacks = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(state.customPacks)) state.customPacks = [];
+        } catch (err) {
+          state.customPacks = [];
+        }
+        renderCustomPacks();
+      }
+
+      function saveCustomPacks() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.customPacks));
+        } catch (err) {
+          showToast('瀏覽器儲存空間不可用');
+        }
+      }
+
+      function renderCustomPacks() {
+        if (state.customPacks.length === 0) {
+          el.customPackList.innerHTML = '';
+          return;
+        }
+        el.customPackList.innerHTML = state.customPacks.map((pack, idx) => `
+          <div class="custom-item">
+            <span class="custom-name" data-apply-idx="${idx}" title="點擊套用">${pack.name}</span>
+            <button type="button" class="btn btn-xs btn-danger" data-del-idx="${idx}">刪除</button>
+          </div>
+        `).join('');
+      }
+
+      function bindEnvSlider(id, key) {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state.env[key] = parseFloat(e.target.value);
+          state.activePackName = '自訂參數';
+          if (key === 'envPH') {
+            engines.saureus.ph.fill(state.env.envPH);
+            engines.ecoli.ph.fill(state.env.envPH);
+          } else if (key === 'envO2') {
+            engines.saureus.o2.fill(state.env.envO2);
+            engines.ecoli.o2.fill(state.env.envO2);
+          } else if (key === 'P0') {
+            initPenicillinDisk();
+            syncEnvViewUI();
+          }
+          syncSliders();
+          renderPresetButtons();
+          renderAll();
+        });
+      }
+
+      function bindStrainSlider(id, key) {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state.strains[state.activeStrain][key] = parseFloat(e.target.value);
+          syncSliders();
+          renderAll();
+        });
+      }
+
+      /* =========================================================================
+         8. 事件監聽與互動接種/探針
+         ========================================================================= */
+      function bindEvents() {
+        el.btnSelectSaureus.addEventListener('click', () => {
+          state.activeStrain = 'saureus';
+          syncStrainUI();
+          renderAll();
+        });
+
+        el.btnSelectEcoli.addEventListener('click', () => {
+          state.activeStrain = 'ecoli';
+          syncStrainUI();
+          renderAll();
+        });
+
+        el.btnPlayPause.addEventListener('click', () => {
+          state.running = !state.running;
+          el.btnPlayPause.textContent = state.running ? '暫停' : '繼續';
+        });
+
+        el.btnStep1h.addEventListener('click', () => {
+          advanceSimSteps(Math.round(1.0 / BASE_DT));
+          renderAll();
+        });
+
+        el.btnReseed.addEventListener('click', () => {
+          resetAndSeed(false);
+          showToast('已重新播種兩組 90 mm 培養皿');
+        });
+
+        el.btnClear.addEventListener('click', () => {
+          resetAndSeed(true);
+          showToast('已清空菌落，可點擊培養皿手動接種');
+        });
+
+        el.selectSpeed.addEventListener('change', (e) => {
+          state.speed = parseFloat(e.target.value) || 1.0;
+        });
+
+        el.inocBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.inocMode = btn.dataset.inoc;
+            el.inocBtns.forEach((b) => b.classList.toggle('active', b.dataset.inoc === state.inocMode));
+            resetAndSeed(false);
+          });
+        });
+
+        el.cmapBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.biomassCmap = btn.dataset.cmap;
+            el.cmapBtns.forEach((b) => b.classList.toggle('active', b.dataset.cmap === state.biomassCmap));
+            syncStrainUI();
+            renderDishes();
+          });
+        });
+
+        el.envBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.envView = btn.dataset.view;
+            syncEnvViewUI();
+            renderDishes();
+          });
+        });
+
+        el.slBrush.addEventListener('input', (e) => {
+          state.brushMm = parseFloat(e.target.value);
+          el.valBrush.textContent = state.brushMm.toFixed(1) + 'mm';
+        });
+
+        el.chkShowSaureus.addEventListener('change', (e) => {
+          state.showSaureusCurve = e.target.checked;
+          renderRatioChart();
+        });
+
+        el.chkShowEcoli.addEventListener('change', (e) => {
+          state.showEcoliCurve = e.target.checked;
+          renderRatioChart();
+        });
+
+        // 預設環境包
+        el.presetList.addEventListener('click', (e) => {
+          const btn = e.target.closest('.preset-btn');
+          if (!btn) return;
+          const pack = BUILTIN_PACKS.find((p) => p.id === btn.dataset.packId);
+          if (!pack) return;
+          state.env = { ...pack.env };
+          state.activePackName = pack.name;
+          syncSliders();
+          syncEnvViewUI();
+          renderPresetButtons();
+          resetAndSeed(false);
+          showToast(`已套用「${pack.name}」`);
+        });
+
+        // 自訂環境包儲存/套用/刪除
+        el.btnSavePack.addEventListener('click', () => {
+          const name = el.inputPackName.value.trim();
+          if (!name) {
+            showToast('請先輸入自訂環境包名稱');
+            return;
+          }
+          state.customPacks.unshift({ name, env: { ...state.env } });
+          state.activePackName = name;
+          saveCustomPacks();
+          renderCustomPacks();
+          renderPresetButtons();
+          el.inputPackName.value = '';
+          showToast(`已儲存環境包「${name}」`);
+        });
+
+        el.customPackList.addEventListener('click', (e) => {
+          const applyEl = e.target.closest('[data-apply-idx]');
+          if (applyEl) {
+            const pack = state.customPacks[Number(applyEl.dataset.applyIdx)];
+            if (pack) {
+              state.env = { ...pack.env };
+              state.activePackName = pack.name;
+              syncSliders();
+              syncEnvViewUI();
+              renderPresetButtons();
+              resetAndSeed(false);
+              showToast(`已套用「${pack.name}」`);
+            }
+            return;
+          }
+          const delEl = e.target.closest('[data-del-idx]');
+          if (delEl) {
+            state.customPacks.splice(Number(delEl.dataset.delIdx), 1);
+            saveCustomPacks();
+            renderCustomPacks();
+            showToast('已刪除自訂環境包');
+          }
+        });
+
+        // JSON 複製 / 匯出 / 匯入
+        function buildJsonPayload() {
+          return JSON.stringify({
+            simulator: '現象二：盤尼西林對單一菌種的影響模擬器（文獻校正無棋盤格版）',
+            activePackName: state.activePackName,
+            env: state.env,
+            strains: state.strains,
+            customPacks: state.customPacks
+          }, null, 2);
+        }
+
+        el.btnCopyJson.addEventListener('click', () => {
+          const ta = document.createElement('textarea');
+          ta.value = buildJsonPayload();
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('已複製環境參數 JSON 至剪貼簿');
+          } catch (err) {
+            showToast('無法複製 JSON');
+          }
+          document.body.removeChild(ta);
+        });
+
+        el.btnExportJson.addEventListener('click', () => {
+          const blob = new Blob([buildJsonPayload()], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'penicillin_calibrated_bundle.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('已匯出 JSON 環境參數包');
+        });
+
+        el.btnImportJson.addEventListener('click', () => el.fileImportJson.click());
+        el.fileImportJson.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(String(reader.result));
+              if (data.env) state.env = { ...state.env, ...data.env };
+              if (data.strains) {
+                if (data.strains.saureus) state.strains.saureus = { ...state.strains.saureus, ...data.strains.saureus };
+                if (data.strains.ecoli) state.strains.ecoli = { ...state.strains.ecoli, ...data.strains.ecoli };
+              }
+              if (Array.isArray(data.customPacks)) {
+                state.customPacks = data.customPacks;
+                saveCustomPacks();
+                renderCustomPacks();
+              }
+              state.activePackName = data.activePackName || '已匯入環境包';
+              syncStrainUI();
+              syncEnvViewUI();
+              renderPresetButtons();
+              resetAndSeed(false);
+              showToast('成功匯入 JSON 環境參數包');
+            } catch (err) {
+              showToast('JSON 格式無效，匯入失敗');
+            }
+            e.target.value = '';
+          };
+          reader.readAsText(file);
+        });
+
+        el.btnResetDefaults.addEventListener('click', () => {
+          state.env = { ...BUILTIN_PACKS[0].env };
+          state.strains.saureus = { ...DEFAULT_STRAINS.saureus };
+          state.strains.ecoli = { ...DEFAULT_STRAINS.ecoli };
+          state.activePackName = BUILTIN_PACKS[0].name;
+          syncStrainUI();
+          syncEnvViewUI();
+          renderPresetButtons();
+          resetAndSeed(false);
+          showToast('已重設為標準 CLSI 預設值');
+        });
+
+        el.btnResetStrain.addEventListener('click', () => {
+          const id = state.activeStrain;
+          state.strains[id] = { ...DEFAULT_STRAINS[id] };
+          syncSliders();
+          renderAll();
+          showToast(`已重設 ${state.strains[id].sci} 文獻預設參數`);
+        });
+
+        bindEnvSlider('slP0', 'P0');
+        bindEnvSlider('slDp', 'Dp');
+        bindEnvSlider('slLambdaP', 'lambdaP');
+        bindEnvSlider('slTemp', 'temp');
+        bindEnvSlider('slEnvPH', 'envPH');
+        bindEnvSlider('slEnvO2', 'envO2');
+        bindEnvSlider('slHum', 'hum');
+        bindEnvSlider('slDa', 'Da');
+
+        bindStrainSlider('slDb', 'Db');
+        bindStrainSlider('slChi', 'chi');
+        bindStrainSlider('slMic', 'MIC');
+
+        // 雙培養皿互動接種與探針
+        let isDrawing = false;
+
+        function getCell(canvas, clientX, clientY) {
+          const rect = canvas.getBoundingClientRect();
+          const gx = Math.floor(((clientX - rect.left) / rect.width) * N);
+          const gy = Math.floor(((clientY - rect.top) / rect.height) * N);
+          return { gx, gy };
+        }
+
+        function inoculateAt(gx, gy) {
+          const eng = engines[state.activeStrain];
+          const radCells = Math.ceil(state.brushMm / DX) + 2;
+          const sigMm = state.brushMm * 0.55;
+          for (let dy = -radCells; dy <= radCells; dy++) {
+            for (let dx = -radCells; dx <= radCells; dx++) {
+              const nx = gx + dx;
+              const ny = gy + dy;
+              if (nx < 0 || nx >= N || ny < 0 || ny >= N) continue;
+              const idx = ny * N + nx;
+              if (!mask[idx] || distMm[idx] <= DISK_RADIUS_MM) continue;
+              const dMm = Math.hypot(dx, dy) * DX;
+              eng.b[idx] = Math.min(K_CAP, eng.b[idx] + 0.16 * Math.exp(-(dMm * dMm) / (2.0 * sigMm * sigMm)));
+            }
+          }
+          renderAll();
+        }
+
+        function updateProbe(canvas, clientX, clientY) {
+          const { gx, gy } = getCell(canvas, clientX, clientY);
+          if (gx < 0 || gx >= N || gy < 0 || gy >= N) return;
+          const idx = gy * N + gx;
+          if (!mask[idx]) {
+            el.probeReadout.textContent = '探針：培養皿邊界外 (No-Flux Wall)';
+            return;
+          }
+          const eng = engines[state.activeStrain];
+          el.probeReadout.textContent =
+            `r=${distMm[idx].toFixed(1)}mm · b=${eng.b[idx].toFixed(3)} · P=${penP[idx].toFixed(2)}μg/mL · c=${eng.c[idx].toFixed(2)} · pH=${eng.ph[idx].toFixed(2)} · O₂=${eng.o2[idx].toFixed(1)}% · a=${eng.a[idx].toFixed(3)}`;
+        }
+
+        [el.canvasBacteria, el.canvasEnv].forEach((canvas) => {
+          canvas.addEventListener('pointerdown', (e) => {
+            isDrawing = true;
+            const { gx, gy } = getCell(canvas, e.clientX, e.clientY);
+            inoculateAt(gx, gy);
+            updateProbe(canvas, e.clientX, e.clientY);
+          });
+          canvas.addEventListener('pointermove', (e) => {
+            updateProbe(canvas, e.clientX, e.clientY);
+            if (isDrawing) {
+              const { gx, gy } = getCell(canvas, e.clientX, e.clientY);
+              inoculateAt(gx, gy);
+            }
+          });
+        });
+
+        window.addEventListener('pointerup', () => {
+          isDrawing = false;
+        });
+      }
+
+      /* =========================================================================
+         9. 主動畫迴圈
+         ========================================================================= */
+      let stepAccumulator = 0;
+      let fpsFrames = 0;
+      let lastFpsTime = performance.now();
+
+      function animate(now) {
+        if (state.running) {
+          // 1x 速度約每幀 2 步 (0.05 h/frame)，約 5~6 秒即可演完 18 小時標準培養
+          stepAccumulator += 2.0 * state.speed;
+          const stepsToRun = Math.floor(stepAccumulator);
+          if (stepsToRun > 0) {
+            stepAccumulator -= stepsToRun;
+            advanceSimSteps(stepsToRun);
+            renderAll();
+          }
+        }
+
+        fpsFrames++;
+        if (now - lastFpsTime >= 500) {
+          el.statFps.textContent = Math.round((fpsFrames * 1000) / (now - lastFpsTime));
+          fpsFrames = 0;
+          lastFpsTime = now;
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        loadCustomPacks();
+        bindEvents();
+        syncStrainUI();
+        syncEnvViewUI();
+        renderPresetButtons();
+        resetAndSeed(false);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
