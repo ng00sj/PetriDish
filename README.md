@@ -4,7 +4,7 @@
 
 [多菌模擬器](https://ng00sj.github.io/PetriDish/多菌模擬器)
 
-[現象一：pH 值調節競爭](https://ng00sj.github.io/PetriDish/20261202大腸桿菌和乳酸桿菌酸鹼值調節v1)
+[現象一：pH 值調節競爭](https://ng00sj.github.io/PetriDish/20261202大腸桿菌和乳酸桿菌競爭生長v1)
 
 [現象二：盤尼西林抑菌](https://ng00sj.github.io/PetriDish/N2)
 
