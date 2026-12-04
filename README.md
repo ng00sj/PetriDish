@@ -1,10 +1,16 @@
 # 培養皿細菌生長網頁模擬
-## 單一菌種生長模擬
-[連結：gemini_20261125.html](https://ng00sj.github.io/PetriDish/gemini_20261125)
+## 基本生長模擬
+[單菌模擬器](https://ng00sj.github.io/PetriDish/單菌模擬器)
 
-[連結：gemini_20261128.html](https://ng00sj.github.io/PetriDish/gemini_20261128)
+[多菌模擬器](https://ng00sj.github.io/PetriDish/多菌模擬器)
 
-20261128更新：
+[現象一：pH 值調節競爭](https://ng00sj.github.io/PetriDish/20261202大腸桿菌和乳酸桿菌酸鹼值調節v1)
+
+[現象二：盤尼西林抑菌](https://ng00sj.github.io/PetriDish/N2)
+
+[現象三：濕度逆境](https://ng00sj.github.io/PetriDish/N3)
+
+20261128 更新：
 * 改成可以畫線撒菌（更像抹培養皿）。
 * 用 Latex 渲染所用公式（看起來舒服）。
 * 增加適應度，以及其依賴的 pH 值（局部）、含氧量（局部）、溫度（全域一致）、濕度（全域一致）。
@@ -12,7 +18,11 @@
 * 增加 pH 值、含氧量的分布圖。
 * 我調了三個預設模式，分別表現出低度聚集、中度聚集、高度聚集。
 
-## 目前大致內容物
+20261130-1204 更新：
+* 更新單菌模擬器、多菌模擬器。
+* 新增三個現象的模擬頁面。
+
+## 模擬內容物
 ### 環境因子
 * pH 值 $\text{pH}_\text{env}$（局部）、含氧量 $O_2$（局部）、溫度 $T$（全域一致）、濕度 $H$（全域一致）、營養 $c$（局部）。
 
