@@ -734,7 +734,7 @@
           </div>
         </div>
 
-        <!-- 可摺疊 LaTeX 數學模型方程式參考卡片 (含 \underbrace 逐項標記) -->
+        <!-- 可摺疊 LaTeX 數學模型方程式參考卡片 (兩大部分：第 k 種細菌演化方程式 + 微環境場演化) -->
         <details class="mt-4 pt-3 border-t border-slate-800/80 group" open>
           <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-200 hover:text-sky-400 transition select-none">
             <span class="flex items-center gap-1.5">
@@ -746,33 +746,42 @@
             <span class="text-[10px] font-mono text-slate-400 group-open:rotate-180 transition-transform">▼</span>
           </summary>
           <div class="mt-2.5 bg-slate-950/85 border border-slate-800/90 rounded-xl p-3 text-[11px] text-slate-200 space-y-3 overflow-x-auto">
+            <!-- 第一部分：第 k 種細菌演化方程式 -->
             <div>
-              <div class="text-sky-400 font-semibold mb-1">1. 第 $k$ 種細菌生物量演化方程式 ($b_k$)：</div>
+              <div class="text-sky-400 font-semibold mb-1.5">第一部分：第 $k$ 種細菌演化方程式（$\phi_k = b_k / K$）</div>
               <div class="py-1">
-                $$\frac{\partial b_k}{\partial t} = \underbrace{D_{b,k}^{\text{eff}} \nabla^2 b_k}_{\text{濕度調節擴散}} - \underbrace{\nabla \cdot \left[\chi_k\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \nabla b_k\right]}_{\text{同種自我聚集}} + \underbrace{\nabla \cdot \left(M_{\text{ch},k} \phi_k \nabla \mu_{\text{ch},k}\right)}_{\text{各菌獨立 Cahn-Hilliard 相分離}} + \underbrace{\mu_k(c)\, E_k(x,y)\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \left(1 + \sigma_{\eta,k}\sqrt{\Delta t}\,\eta_k\right)}_{\text{環境加權隨機生長}} - \underbrace{\gamma_{T,k} T \, b_k}_{\text{毒素殺傷}} - \underbrace{d\big(1 - E_k(x,y)\big)\,b_k}_{\text{逆境衰亡}}$$
+                $$\begin{aligned}
+                \frac{\partial b_k}{\partial t} &= \underbrace{\mu_k(c)\, E_k(x,y)\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \left(1 + \sigma_{\eta,k}\sqrt{\Delta t}\,\eta_k\right)}_{\text{環境加權生長}} \\
+                &\quad + \underbrace{D_{b,k}^{\text{eff}} \nabla^2 b_k}_{\text{濕度調節擴散}} - \underbrace{\nabla \cdot \left[\chi_k\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \nabla b_k\right]}_{\text{自我聚集}} \\
+                &\quad + \underbrace{\nabla \cdot \left\{M_{\text{ch},k} \phi_k \nabla \Big[2\phi_k(1-\phi_k)(1-2\phi_k) - \kappa_{\text{ch},k}\nabla^2\phi_k\Big]\right\}}_{\text{相分離}} \\
+                &\quad - \underbrace{d\big(1 - E_k(x,y)\big)\,b_k}_{\text{逆境衰亡}} - \underbrace{\gamma_{T,k} T \, b_k}_{\text{毒殺}}
+                \end{aligned}$$
+              </div>
+              <div class="text-[10px] text-slate-400 mt-1">
+                其中 $\mu_k(c) = \dfrac{\mu_{\max,k}\,c}{K_{c,k} + c}$，環境適應度 $E_k(x,y) = f_T(T)\,f_{\text{pH},k}(\text{pH})\,f_{O_2,k}(O_2)\,f_H(H)$。
               </div>
             </div>
 
-            <div class="border-t border-slate-800/70 pt-2">
-              <div class="text-emerald-400 font-semibold mb-1">2. 各菌種獨立 Cahn-Hilliard 化學勢 ($\mu_{\text{ch},k}$，$\phi_k = b_k / K$)：</div>
-              <div class="py-1">
-                $$\mu_{\text{ch},k} = \underbrace{2\phi_k(1-\phi_k)(1-2\phi_k)}_{\text{該菌雙井自由能導數 } f'(\phi_k)} - \underbrace{\kappa_{\text{ch},k}\nabla^2\phi_k}_{\text{該菌相界表面張力}}$$
-              </div>
-            </div>
-
-            <div class="border-t border-slate-800/70 pt-2">
-              <div class="text-amber-400 font-semibold mb-1">3. 微環境場（酸鹼 $\text{pH}$、溶氧 $O_2$、抗菌毒素 $T$）演化：</div>
-              <div class="py-1 space-y-1">
-                $$\frac{\partial (\text{pH})}{\partial t} = \underbrace{D_{\text{pH}} \nabla^2 (\text{pH})}_{\text{離子擴散}} + \sum_{k=1}^{M} \underbrace{\alpha_{\text{pH},k} \frac{c}{K_{c,k} + c} b_k}_{\text{各菌代謝產酸/產鹼}} + \underbrace{\beta_{\text{buf}} (\text{pH}_{\text{env}} - \text{pH})}_{\text{緩衝液平衡}}$$
-                $$\frac{\partial O_2}{\partial t} = \underbrace{D_{O_2} \nabla^2 O_2}_{\text{氧氣擴散}} - \sum_{k=1}^{M} \underbrace{q_{O_2,k} \frac{c}{K_{c,k} + c} \frac{O_2}{5 + O_2} b_k}_{\text{各菌好氧呼吸消耗}} + \underbrace{k_{La} (O_{2,\text{env}} - O_2)}_{\text{空氣溶氧補充}}$$
-                $$\frac{\partial T}{\partial t} = \underbrace{D_T \nabla^2 T}_{\text{毒素擴散}} + \sum_{k=1}^{M} \underbrace{p_{T,k} \frac{c}{K_{c,k} + c} b_k}_{\text{毒素分泌}} - \underbrace{\lambda_T T}_{\text{自然降解}}$$
-              </div>
-            </div>
-
-            <div class="border-t border-slate-800/70 pt-2">
-              <div class="text-teal-400 font-semibold mb-1">4. 營養鹽濃度場演化方程式 ($c$)：</div>
-              <div class="py-1">
-                $$\frac{\partial c}{\partial t} = \underbrace{D_c \nabla^2 c}_{\text{營養擴散}} - \sum_{k=1}^{M} \underbrace{q_k\,\mu_k(c)\,E_k(x,y)\,b_k}_{\text{多菌種共同消耗}} + \underbrace{s(1 - c)}_{\text{基質補充}}, \qquad \mu_k(c) = \frac{\mu_{\max,k}\,c}{K_{c,k} + c}$$
+            <!-- 第二部分：微環境場演化（養分、酸鹼、含氧、毒素） -->
+            <div class="border-t border-slate-800/70 pt-2.5">
+              <div class="text-amber-400 font-semibold mb-1.5">第二部分：微環境場演化（養分、酸鹼、含氧、毒素）</div>
+              <div class="py-1 space-y-2">
+                <div>
+                  <div class="text-[10px] text-teal-300/90 font-medium">1. 養分濃度場 $c(x,y,t)$：</div>
+                  $$\frac{\partial c}{\partial t} = \underbrace{D_c \nabla^2 c}_{\text{養分擴散}} - \sum_{k=1}^{M} \underbrace{q_k\,\mu_k(c)\,E_k(x,y)\,b_k}_{\text{多菌種共同消耗}} + \underbrace{s(1 - c)}_{\text{基質補充}}$$
+                </div>
+                <div>
+                  <div class="text-[10px] text-emerald-300/90 font-medium">2. 酸鹼度場 $\text{pH}(x,y,t)$：</div>
+                  $$\frac{\partial (\text{pH})}{\partial t} = \underbrace{D_{\text{pH}} \nabla^2 (\text{pH})}_{\text{離子擴散}} + \sum_{k=1}^{M} \underbrace{\alpha_{\text{pH},k} \frac{c}{K_{c,k} + c} b_k}_{\text{代謝產酸/產鹼}} + \underbrace{\beta_{\text{buf}} (\text{pH}_{\text{env}} - \text{pH})}_{\text{緩衝液平衡}}$$
+                </div>
+                <div>
+                  <div class="text-[10px] text-sky-300/90 font-medium">3. 含氧量場 $O_2(x,y,t)$：</div>
+                  $$\frac{\partial O_2}{\partial t} = \underbrace{D_{O_2} \nabla^2 O_2}_{\text{氧氣擴散}} - \sum_{k=1}^{M} \underbrace{q_{O_2,k} \frac{c}{K_{c,k} + c} \frac{O_2}{5 + O_2} b_k}_{\text{好氧呼吸消耗}} + \underbrace{k_{La} (O_{2,\text{env}} - O_2)}_{\text{空氣溶氧補充}}$$
+                </div>
+                <div>
+                  <div class="text-[10px] text-purple-300/90 font-medium">4. 抗菌毒素場 $T(x,y,t)$：</div>
+                  $$\frac{\partial T}{\partial t} = \underbrace{D_T \nabla^2 T}_{\text{毒素擴散}} + \sum_{k=1}^{M} \underbrace{p_{T,k} \frac{c}{K_{c,k} + c} b_k}_{\text{毒素分泌}} - \underbrace{\lambda_T T}_{\text{自然降解}}$$
+                </div>
               </div>
             </div>
           </div>
@@ -1038,7 +1047,7 @@
     ]);
 
     // 4. 多菌種狀態與雙緩衝模擬場陣列
-    let speciesList = []; // 每個元素包含 { ...params, curr: Float32Array, next: Float32Array, totalMass: 0 }
+    let speciesList = [];
     let selectedSpeciesIdx = 0;
 
     const totalB = new Float32Array(SIZE);
@@ -1061,8 +1070,8 @@
     let stepCount = 0;
     let isRunning = false;
     let stepsPerFrame = 8;
-    let renderMode = 'strains'; // 預設直接顯示多菌種螢光分色
-    let rightEnvView = 'nutrient'; // 'nutrient' | 'ph' | 'o2' | 'toxin'
+    let renderMode = 'strains';
+    let rightEnvView = 'nutrient';
     let snapshots = [];
     let historyTelemetry = [];
 
@@ -1102,7 +1111,7 @@
       syncSlidersFromSelectedSpecies();
     }
 
-    // 5. 初始化與播種函式（針對目前選定的菌種進行畫線或隨機點撒）
+    // 5. 初始化與播種函式
     let brushSigma = 2.2;
     const brushSlider = document.getElementById('paramBrush');
     const brushLabel = document.getElementById('valBrush');
@@ -1175,7 +1184,6 @@
       }
     }
 
-    // 點撒目前選中的菌種
     function seedSelectedSpeciesDots() {
       const maxR = R * 0.8;
       const maxRSq = maxR * maxR;
@@ -1198,7 +1206,6 @@
       renderAll();
     }
 
-    // 一鍵在培養皿內混合點撒所有現有菌種（方便直接觀察五菌競爭）
     function seedAllSpeciesMix() {
       const maxR = R * 0.8;
       const maxRSq = maxR * maxR;
@@ -1224,7 +1231,6 @@
       renderAll();
     }
 
-    // 條狀抹菌（針對目前選中的菌種畫出 4 條弧線）
     function scatterSelectedSpeciesStreaks() {
       const streakCount = 4;
       const maxR = R * 0.78;
@@ -1291,13 +1297,12 @@
       renderAll();
     }
 
-    // 6. 核心多菌種 PDE 時間步進（各菌種獨立相分離 + 獨立趨化聚集 + 耦合微環境場）
+    // 6. 核心多菌種 PDE 時間步進
     function stepSimulation() {
       const { Dc, s, envPH, envO2 } = globalEnv;
       const numS = speciesList.length;
       const invK = 1.0 / K;
 
-      // 步驟 A：計算各菌種獨立的濕度調節擴散、環境加權隨機生長、毒素殺傷與逆境衰亡
       for (let k = 0; k < numS; k++) {
         const sp = speciesList[k];
         const bCurr = sp.curr;
@@ -1325,7 +1330,6 @@
             4.0 * bVal
           ) * invDx2;
 
-          // 總空間擁擠抑制 max(0, 1 - totalB / K)
           const crowding = tb < K ? (1.0 - tb * invK) : 0.0;
           const muEff = ((sp.mu_max * cVal) / (sp.Kc + cVal)) * localE;
 
@@ -1344,7 +1348,6 @@
         }
       }
 
-      // 步驟 B：對「每一種菌 k」分別獨立計算其「同種自我聚集」與「獨立 Cahn-Hilliard 相分離」守恆通量
       for (let k = 0; k < numS; k++) {
         const sp = speciesList[k];
         const bCurr = sp.curr;
@@ -1354,7 +1357,6 @@
 
         if (!hasAgg && !hasCH) continue;
 
-        // 1. 計算該菌種自身的局部感知密度 sensedSpeciesB 與體積分數 phiSpecies
         for (let i = 0; i < dishIndices.length; i++) {
           const idx = dishIndices[i];
           const bVal = bCurr[idx];
@@ -1366,7 +1368,6 @@
           }
         }
 
-        // 2. 若啟用相分離，為該菌種單獨計算雙井自由能化學勢 chemPotSpecies
         if (hasCH) {
           for (let i = 0; i < dishIndices.length; i++) {
             const idx = dishIndices[i];
@@ -1383,7 +1384,6 @@
           }
         }
 
-        // 3. 預計算各向同性介面上的基礎速率（聚集趨化 + 獨立 Cahn-Hilliard 相分離）
         for (let e = 0; e < numEdges; e++) {
           const a = edgeA_Arr[e];
           const b = edgeB_Arr[e];
@@ -1397,17 +1397,14 @@
             vEdge += sp.chi * crowdFace * gradSensed;
           }
           if (hasCH) {
-            // 化學勢梯度驅動相分離：向化學勢較低處移動 (-grad mu_ch)
             const gradMu = (chemPotSpecies[b] - chemPotSpecies[a]) * invDx;
             const phiFace = 0.5 * (phiSpecies[a] + phiSpecies[b]);
-            // 密度平方加權讓剛播種的低密度菌先擴張，達到一定厚度再相分離
             const mobFactor = Math.min(1.0, phiFace * phiFace * 2.5);
             vEdge += -sp.M_ch * mobFactor * gradMu;
           }
           edgeFluxSpecies[e] = dt * vEdge * w;
         }
 
-        // 4. 迎風有限體積通量傳遞 + 單格最大 35% 流出限制（嚴格質量守恆且防震盪）
         cellOutflow.fill(0);
         for (let e = 0; e < numEdges; e++) {
           const f = edgeFluxSpecies[e];
@@ -1448,8 +1445,6 @@
         }
       }
 
-      // 步驟 C：更新共享微環境場（營養鹽 c、酸鹼 pH、含氧 O2、抗菌毒素 T）與總生物量 totalB
-      // 預先快取各菌種全域適應因子避免內層重複計算
       const spGlobalFactors = speciesList.map(sp => computeSpeciesGlobalFactors(sp));
 
       for (let i = 0; i < dishIndices.length; i++) {
@@ -1506,7 +1501,6 @@
         totalB[idx] = newTb;
       }
 
-      // 交換雙緩衝指標
       for (let k = 0; k < numS; k++) {
         const tmp = speciesList[k].curr;
         speciesList[k].curr = speciesList[k].next;
@@ -1593,7 +1587,6 @@
           sumC += cVal;
           if (bVal > 0.05) coveredCells++;
 
-          // 渲染生物量畫布
           if (renderMode === 'inferno' || numS === 0) {
             const normB = Math.min(255, Math.max(0, Math.round((bVal / K) * 255)));
             const lutIdx = normB * 3;
@@ -1602,7 +1595,6 @@
             dataB[pIdx + 2] = INFERNO_LUT[lutIdx + 2];
             dataB[pIdx + 3] = 255;
           } else {
-            // 多菌種螢光分色（依各菌種生物量加權混色 + 非線性發光增益）
             let rAcc = 0, gAcc = 0, bAcc = 0;
             if (bVal > 1e-5) {
               for (let k = 0; k < numS; k++) {
@@ -1625,7 +1617,6 @@
             dataB[pIdx + 3] = 255;
           }
 
-          // 渲染右側微環境培養皿 (營養鹽 / 局部 pH / 局部含氧量 / 抗菌毒素)
           if (rightEnvView === 'nutrient') {
             const normC = Math.min(255, Math.max(0, Math.round(cVal * 255)));
             const cLutIdx = normC * 3;
@@ -1886,7 +1877,6 @@
       const sp = speciesList[selectedSpeciesIdx];
       if (!sp) return;
 
-      // 全域環境因子
       document.getElementById('paramEnvT').value = globalEnv.envT;
       document.getElementById('valEnvT').textContent = globalEnv.envT.toFixed(1) + '°C';
       document.getElementById('paramEnvPH').value = globalEnv.envPH;
@@ -1902,12 +1892,10 @@
       document.getElementById('paramColonies').value = globalEnv.num_colonies;
       document.getElementById('valColonies').textContent = Math.round(globalEnv.num_colonies);
 
-      // 選定菌種識別與顏色
       document.getElementById('inputSpeciesName').value = sp.name;
       document.getElementById('editingSpeciesDot').style.backgroundColor = sp.colorHex;
       renderColorPalettePicker();
 
-      // 選定菌種生理代謝參數
       document.getElementById('paramOptT').value = sp.optT;
       document.getElementById('valOptT').textContent = sp.optT.toFixed(1) + '°C';
       document.getElementById('paramOptPH').value = sp.optPH;
@@ -1933,7 +1921,6 @@
       document.getElementById('paramSigma').value = sp.sigma_eta;
       document.getElementById('valSigma').textContent = sp.sigma_eta.toFixed(2);
 
-      // 選定菌種移動與獨立相分離參數
       document.getElementById('paramDb').value = sp.Db;
       document.getElementById('valDb').textContent = sp.Db.toFixed(3);
       document.getElementById('paramChi').value = sp.chi;
@@ -1997,7 +1984,6 @@
     bindSpeciesSlider('paramChM', 'M_ch', 'valChM', 3);
     bindSpeciesSlider('paramChKappa', 'kappa_ch', 'valChKappa', 2);
 
-    // 編輯菌種名稱
     document.getElementById('inputSpeciesName').addEventListener('input', (e) => {
       const sp = speciesList[selectedSpeciesIdx];
       if (!sp) return;
@@ -2007,7 +1993,6 @@
       renderAll();
     });
 
-    // 新增自訂菌種
     document.getElementById('btnAddSpecies').addEventListener('click', () => {
       if (speciesList.length >= MAX_SPECIES) return;
       const nextIdx = speciesList.length;
@@ -2031,7 +2016,6 @@
       renderAll();
     });
 
-    // 刪除目前選定的菌種（至少保留 1 種）
     document.getElementById('btnDeleteSpecies').addEventListener('click', () => {
       if (speciesList.length <= 1) return;
       speciesList.splice(selectedSpeciesIdx, 1);
@@ -2042,7 +2026,6 @@
       renderAll();
     });
 
-    // 重設選定菌種預設值
     document.getElementById('btnResetParams').addEventListener('click', () => {
       const sp = speciesList[selectedSpeciesIdx];
       if (!sp) return;
@@ -2060,7 +2043,6 @@
       renderAll();
     });
 
-    // 播放控制按鈕
     document.getElementById('btnPlayPause').addEventListener('click', () => {
       isRunning = !isRunning;
       document.getElementById('iconPlay').classList.toggle('hidden', isRunning);
@@ -2108,7 +2090,6 @@
       renderAll();
     });
 
-    // 右側微環境視圖切換 (營養 c / 酸鹼 pH / 含氧 O2 / 毒素 T)
     function setRightEnvView(view) {
       rightEnvView = view;
       document.querySelectorAll('.env-view-btn').forEach(btn => {
@@ -2151,7 +2132,6 @@
     document.getElementById('envViewO2').addEventListener('click', () => setRightEnvView('o2'));
     document.getElementById('envViewToxin').addEventListener('click', () => setRightEnvView('toxin'));
 
-    // 培養皿點擊/拖曳接種目前選定的菌種與游標探針
     function getGridCoordsFromEvent(canvas, clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       const u = (clientX - rect.left) / rect.width;
