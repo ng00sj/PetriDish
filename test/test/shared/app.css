@@ -1,0 +1,277 @@
+/* =============================================================================
+   細菌生長模擬器：統一樣式表（五個頁面共用，唯一一份）
+   -----------------------------------------------------------------------------
+   1. 設計代號（顏色、字型、圓角）
+   2. 基礎（重設、字體、平面化：無陰影／動畫／漸層）
+   3. 版面（頁首、主網格、側欄、卡片）
+   4. 元件（按鈕、輸入、滑桿、分段控制、狀態膠囊、統計格、圖例、圖表）
+   5. 培養皿（圓形外框、疊加標籤、色條）
+   6. Tailwind 橋接（single / multi / drought 內部仍使用 Tailwind 工具類別）
+   ============================================================================= */
+
+/* ---------- 1. 設計代號 ---------- */
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --panel-alt: #f8f9fa;
+  --line: #d4d8de;
+  --line-soft: #e1e4e8;
+  --line-strong: #b8bfc8;
+  --ring: #9aa3af;              /* 培養皿外框（與 DishGrid 的描邊同色） */
+
+  --ink: #1f2933;
+  --muted: #5f6b7a;
+  --faint: #7b8794;
+
+  --blue: #0369a1;              /* 大腸桿菌／營養 */
+  --rose: #be123c;              /* 金黃色葡萄球菌／乳酸桿菌 */
+  --purple: #7e22ce;            /* 盤尼西林 */
+  --amber: #b45309;
+  --green: #047857;
+  --cyan: #0e7490;
+  --blue-dim: rgba(3, 105, 161, 0.08);
+  --rose-dim: rgba(190, 18, 60, 0.08);
+  --purple-dim: rgba(126, 34, 206, 0.08);
+  --amber-dim: rgba(180, 83, 9, 0.08);
+  --green-dim: rgba(4, 120, 87, 0.08);
+
+  --radius: 4px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --page-width: 1400px;
+  --sidebar-width: 380px;
+  --gap: 16px;
+}
+
+/* ---------- 2. 基礎 ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13.5px/1.5 var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+
+/* 平面化：取消陰影、動畫、漸層，利於閱讀與列印 */
+*, *::before, *::after {
+  box-shadow: none !important; text-shadow: none !important;
+  transition: none !important; animation: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+[class*="bg-gradient"] { background-image: none !important; }
+
+/* ---------- 3. 版面 ---------- */
+.app-header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 16px;
+}
+.header-inner {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.brand { min-width: 0; }
+.brand-title {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  font-size: 18px; font-weight: 700; line-height: 1.3;
+}
+.brand-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font: 500 11px var(--font-mono);
+  color: var(--muted);
+}
+.brand-sub { margin-top: 2px; font-size: 12px; color: var(--muted); }
+.header-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.app-grid {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: var(--gap);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+  gap: var(--gap);
+  align-items: start;
+}
+.main-stage, .sidebar { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.sidebar { position: sticky; top: var(--gap); max-height: calc(100vh - 2 * var(--gap)); overflow-y: auto; }
+.sidebar::-webkit-scrollbar { width: 6px; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  min-width: 0;
+}
+.card-header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 10px;
+}
+.card-title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; }
+.card-sub { font-size: 12px; color: var(--muted); }
+.group-title { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 2px 0; }
+
+@media (max-width: 1099px) {
+  .app-grid { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: static; max-height: none; overflow: visible; }
+}
+
+/* ---------- 4. 元件 ---------- */
+/* 按鈕 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font: 600 12.5px var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.btn:hover { background: #eef0f3; }
+.btn.btn-primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn.btn-primary:hover { background: #323f4b; }
+.btn.btn-danger { color: var(--rose); border-color: #e6a5b5; background: #fff5f7; }
+.btn.btn-danger:hover { background: #ffe4ea; }
+.btn.on { background: #e8ecf1; border-color: var(--ink); }
+.btn-card { display: block; width: 100%; text-align: left; white-space: normal; padding: 8px 10px; font-weight: 500; }
+.btn svg { color: currentColor !important; flex-shrink: 0; }
+.btn-sm { padding: 4px 9px; font-size: 12px; }
+.btn-xs { padding: 3px 8px; font-size: 11.5px; }
+.btn-block { width: 100%; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-row .wide { grid-column: 1 / -1; }
+
+/* 輸入 */
+.select-box, .text-input {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: 12.5px var(--font-sans);
+  padding: 5px 8px;
+  outline: none;
+}
+.select-box { font-family: var(--font-mono); font-weight: 600; cursor: pointer; }
+.text-input { min-width: 0; flex: 1; }
+.text-input:focus, .select-box:focus { border-color: var(--ink); }
+
+/* 分段控制 */
+.seg-group {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px;
+  background: var(--panel-alt); border: 1px solid var(--line-strong); border-radius: var(--radius);
+}
+.seg-btn {
+  border: 0; border-radius: 3px; background: transparent; color: var(--muted);
+  padding: 4px 9px; font: 600 12px var(--font-sans); cursor: pointer; white-space: nowrap;
+}
+.seg-btn:hover { color: var(--ink); }
+.seg-btn.active { background: var(--ink); color: #fff; }
+
+/* 工具列 */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+
+/* 滑桿與參數列 */
+input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; width: 100%; margin: 6px 0 0; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #cbd5e1; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; height: 14px; width: 14px; border-radius: 50%; background: #334155; margin-top: -5px; border: 0; }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: #cbd5e1; }
+input[type="range"]::-moz-range-thumb { height: 14px; width: 14px; border-radius: 50%; background: #334155; border: 0; }
+
+.controls { display: grid; gap: 10px; }
+.control { padding: 9px 12px; background: var(--panel-alt); border: 1px solid var(--line-soft); border-radius: var(--radius); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row label { font-size: 13px; }
+.val { font: 12px var(--font-mono); color: var(--ink); }
+.hint { margin-top: 2px; font-size: 11px; color: var(--muted); }
+
+/* 可收合群組 */
+.environment { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel-alt); }
+.env-toggle {
+  width: 100%; display: flex; justify-content: space-between; align-items: center;
+  border: 0; border-radius: 0; background: #eef0f3; color: var(--ink);
+  padding: 8px 12px; font: 600 13px var(--font-sans); text-align: left; cursor: pointer;
+}
+.env-controls { padding: 10px; }
+.env-controls[hidden] { display: none; }
+
+/* 狀態膠囊（頁首與工具列） */
+.metric-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  font: 12px var(--font-mono); color: var(--muted); white-space: nowrap;
+}
+.metric-pill strong { color: var(--ink); font-weight: 700; }
+
+/* 統計格 */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stat { padding: 10px 12px; background: var(--panel-alt); border: 1px solid var(--line); border-radius: var(--radius); }
+.stat small { display: block; font-size: 11px; color: var(--muted); }
+.stat strong { font: 700 18px var(--font-mono); }
+.c-blue { color: var(--blue); } .c-rose { color: var(--rose); } .c-green { color: var(--green); }
+.c-amber { color: var(--amber); } .c-purple { color: var(--purple); }
+
+/* 圖例與色條 */
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; flex-shrink: 0; }
+.colorbar { width: 100%; max-width: 340px; margin: 10px auto 0; }
+.colorbar-bar { height: 10px; border: 1px solid var(--line-strong); border-radius: 2px; }
+.colorbar-labels { display: flex; justify-content: space-between; margin-top: 3px; font: 10px var(--font-mono); color: var(--muted); }
+
+/* 折線圖畫布 */
+.chart-wrap { padding: 8px; background: var(--panel-alt); border: 1px solid var(--line-soft); border-radius: var(--radius); }
+.chart-canvas { display: block; width: 100%; height: 100%; }
+
+/* 說明文字 */
+.readout { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.model { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.footer { max-width: var(--page-width); margin: 0 auto; padding: 0 var(--gap) 24px; font-size: 11px; color: var(--muted); }
+
+/* ---------- 5. 培養皿（五頁共用的圓形） ---------- */
+.dishes-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.dishes-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dish-box { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.dish-box .dish { margin-top: auto; }
+.dish-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dish-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+
+/* 圓形的邊界與裁切由 DishGrid.paintDish 畫在畫布上，這裡只負責大小與定位 */
+.dish { position: relative; width: 100%; max-width: 340px; aspect-ratio: 1 / 1; margin: 0 auto; }
+.dish canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.dish-overlay-pill {
+  position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%);
+  padding: 2px 9px; background: rgba(255, 255, 255, 0.92); border: 1px solid var(--line-strong);
+  border-radius: var(--radius); font: 11px var(--font-mono); color: var(--ink);
+  white-space: nowrap; pointer-events: none;
+}
+.snapshots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.snap-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; background: var(--panel-alt); border: 1px solid var(--line-soft); border-radius: var(--radius); }
+.snap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; }
+.snap-pair img { display: block; width: 100%; aspect-ratio: 1; }
+
+@media (max-width: 780px) { .dishes-grid, .dishes-grid.cols-3 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- 6. Tailwind 橋接 ---------- */
+/* 這三頁內部的細節仍是 Tailwind 工具類別，這裡把它們的深色風格壓平成同一套淺色外觀 */
+.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl { border-radius: var(--radius) !important; }
+.rounded-full[class*="px-"] { border-radius: 3px !important; }
+.bg-lab-panel { background: var(--panel) !important; }
+body > header .bg-gradient-to-br { display: none !important; }
+.app-grid > section, .app-grid > aside { grid-column: auto !important; }
