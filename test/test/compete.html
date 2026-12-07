@@ -375,7 +375,8 @@
       // 格子變細後，擴散項的穩定步長變小，所以一個影格會切成數個小步（nSub）來算
       function stepGrid() {
         const dtFrame = .035 * +document.getElementById('speed').value;
-        const nSub = Math.max(1, Math.ceil(dtFrame * D_MAX * LAPLACIAN_MAX_EIGEN));
+        const maxEigen = Math.max(LAPLACIAN_MAX_EIGEN || 0, 6);
+        const nSub = Math.max(1, Math.ceil(dtFrame * D_MAX * maxEigen / 0.5));
         const dt = dtFrame / nSub;
         const temp = val('temp');
         const o2 = oxygenField / 100;
