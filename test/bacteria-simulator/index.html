@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>細菌生長模擬器</title>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    /* 整頁版面：上方導覽列 + 下方撐滿的內容框架 */
+    body {
+      display: flex;
+      flex-direction: column;
+      background: #f4f5f7;
+      color: #1f2933;
+      font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    /* ---------- 導覽列 ---------- */
+    nav {
+      flex: none;
+      display: flex;
+      align-items: stretch;
+      background: #fff;
+      border-bottom: 1px solid #d4d8de;
+      overflow-x: auto;
+    }
+
+    nav .site {
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      border-right: 1px solid #d4d8de;
+    }
+
+    nav a {
+      display: flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 16px;
+      color: #5f6b7a;
+      text-decoration: none;
+      white-space: nowrap;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+
+    nav a:hover {
+      color: #1f2933;
+    }
+
+    /* 目前所在的分頁 */
+    nav a.on {
+      color: #1f2933;
+      font-weight: 700;
+      border-bottom-color: #1f2933;
+    }
+
+    /* ---------- 內容框架 ---------- */
+    iframe {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      background: #f4f5f7;
+    }
+  </style>
+</head>
+<body>
+  <nav id="nav">
+    <span class="site">細菌生長模擬器</span>
+    <a href="#single">單菌模擬器</a>
+    <a href="#multi">多菌模擬器</a>
+    <a href="#penicillin">盤尼西林</a>
+    <a href="#drought">乾旱逆境</a>
+    <a href="#compete">大腸桿菌 × 乳酸桿菌</a>
+  </nav>
+  <iframe id="view" title="模擬器"></iframe>
+
+  <script>
+    // 五個模擬器各自是獨立的 HTML 檔，放在各自的 iframe 內，
+    // 避免變數與元素 id 互相衝突；一次只載入目前這一頁。
+    //
+    // 新增分頁的步驟：
+    //   1. 在這裡加一筆設定
+    //   2. 在上方 <nav> 加一個 <a href="#頁面代號">
+    var PAGES = {
+      single:     { title: '單菌模擬器',            file: 'single.html' },
+      multi:      { title: '多菌模擬器',            file: 'multi.html' },
+      penicillin: { title: '盤尼西林',              file: 'penicillin.html' },
+      drought:    { title: '乾旱逆境',              file: 'drought.html' },
+      compete:    { title: '大腸桿菌 × 乳酸桿菌',   file: 'compete.html' }
+    };
+    var DEFAULT_PAGE = 'single';
+    var SITE_TITLE = '細菌生長模擬器';
+
+    var frame = document.getElementById('view');
+    var navLinks = document.querySelectorAll('#nav a');
+
+    // 依網址的 #hash 切換分頁；hash 不存在或不認得時，回到預設頁
+    function showPage() {
+      var id = location.hash.slice(1);
+      if (!PAGES[id]) id = DEFAULT_PAGE;
+
+      navLinks.forEach(function (link) {
+        link.classList.toggle('on', link.getAttribute('href') === '#' + id);
+      });
+      document.title = PAGES[id].title + '｜' + SITE_TITLE;
+      frame.src = PAGES[id].file;
+    }
+
+    window.addEventListener('hashchange', showPage);
+    showPage();
+  </script>
+</body>
+</html>
