@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>細菌菌落反應擴散模擬器 | Reaction-Diffusion Petri Dish</title>
+
+  <!-- 外部函式庫 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script defer src="shared/katex-init.js"></script>
+
+  <!-- 共用淺色主題（Tailwind 色階設定 + 樣式覆寫） -->
+  <script src="shared/tailwind-light-theme.js"></script>
+  <link rel="stylesheet" href="shared/app.css" />
+
+  <!-- 共用的 160×160 圓形培養皿網格 -->
+  <script src="shared/dish-grid.js"></script>
+</head>
+<body>
+
+  <!-- 頂部導覽列 -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-title"><span>多菌種生態競爭反應擴散模擬器</span><span class="brand-tag">Multi-Species 2D PDE</span></div>
+        <div class="brand-sub">獨立物種相分離 · 酸鹼/溶氧/毒素微環境耦合競爭</div>
+      </div>
+      <div class="header-metrics">
+        <span class="metric-pill">STEP <strong id="statStep">0</strong></span>
+        <span class="metric-pill">TIME t = <strong id="statTime">0.0</strong></span>
+        <span class="metric-pill">MAX b <strong id="statMaxB">0.000</strong></span>
+        <span class="metric-pill">FPS <strong id="statFps">60</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主工作區 -->
+  <main class="app-grid">
+
+    <!-- 左側/中央：視覺化主舞台 (8 cols) -->
+    <section class="main-stage">
+
+      <!-- 播放與模式控制列 -->
+      <div class="card flex flex-wrap items-center justify-between gap-3">
+        <!-- 播放控制按鈕群 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnPlayPause" class="btn btn-primary">
+            <svg id="iconPlay" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="iconPause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="textPlayPause">開始模擬</span>
+          </button>
+
+          <button id="btnStep" class="btn" title="單步前進 (10 steps)">
+            <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 4 15 12 5 20 5 4"></polygon>
+              <line x1="19" y1="5" x2="19" y2="19"></line>
+            </svg>
+            <span>單步 (+10)</span>
+          </button>
+
+          <button id="btnScatterDots" class="btn" title="在培養皿內隨機疊加點狀菌落（可連續點擊）">
+            <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="7" cy="8" r="2.2"/><circle cx="16" cy="7" r="1.8"/><circle cx="12" cy="13" r="2.5"/><circle cx="7" cy="17" r="1.7"/><circle cx="17" cy="16" r="2.1"/>
+            </svg>
+            <span>點撒菌</span>
+          </button>
+
+          <button id="btnScatterStreaks" class="btn" title="在培養皿內隨機疊加條狀抹菌（可連續點擊）">
+            <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M5 9c4-3 10-3 14 0"/><path d="M4 13c5-2.5 11-2.5 16 0"/><path d="M6 17c3.5-2 8.5-2 12 0"/>
+            </svg>
+            <span>條狀抹菌</span>
+          </button>
+
+          <button id="btnClear" class="btn btn-danger" title="清空菌落並補滿營養鹽">
+            <svg class="w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            </svg>
+            <span>清空培養皿</span>
+          </button>
+        </div>
+
+        <!-- 模擬速度與視覺模式切換 -->
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- 速度選擇 -->
+          <div class="flex items-center gap-2 bg-slate-900/90 px-2.5 py-1.5 rounded-xl border border-lab-border">
+            <span class="text-xs text-slate-400">速度</span>
+            <select id="selectSpeed" class="select-box">
+              <option value="1" class="bg-slate-900">1 step/f</option>
+              <option value="4" class="bg-slate-900">4 steps/f</option>
+              <option value="8" selected class="bg-slate-900">8 steps/f</option>
+              <option value="16" class="bg-slate-900">16 steps/f</option>
+              <option value="30" class="bg-slate-900">30 steps/f</option>
+            </select>
+          </div>
+
+          <!-- 生物量色彩模式切換 -->
+          <div class="seg-group">
+            <button id="modeStrains" class="seg-btn active">
+              多菌種螢光分色
+            </button>
+            <button id="modeInferno" class="seg-btn">
+              總密度熱圖
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 菌種選擇與接種畫筆工具列 -->
+      <div class="card flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            選擇接種與編輯之目標菌種（點選後可在培養皿畫線，或於右側微調該菌專屬屬性）：
+          </span>
+          <div class="flex items-center gap-2">
+            <button id="btnSeedAllFive" class="btn">
+              五菌混合點撒
+            </button>
+            <button id="btnAddSpecies" class="btn">
+              + 新增自訂菌種
+            </button>
+          </div>
+        </div>
+
+        <!-- 動態菌種選擇按鈕列 -->
+        <div id="speciesSelectorBar" class="flex flex-wrap items-center gap-2">
+          <!-- 由 JS 動態生成菌種按鈕 -->
+        </div>
+      </div>
+
+      <!-- 雙培養皿主畫布區 -->
+      <div class="card">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 place-items-center">
+
+          <!-- 左培養皿：細菌生物量 Biomass -->
+          <div class="w-full flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-2.5 px-1 gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                <h2 class="text-sm font-semibold text-slate-100">
+                  多菌種生物量 <span class="font-mono text-xs text-slate-400">bₖ(x,y,t)</span>
+                </h2>
+              </div>
+              <span id="activeStrainsCount" class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                5 種菌
+              </span>
+            </div>
+
+            <!-- 培養皿本體 -->
+            <div class="dish">
+              <canvas id="canvasBiomass" class="petri-canvas w-full h-full"></canvas>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm text-[10px] font-mono text-slate-300 whitespace-nowrap shadow">
+                總量 <span id="badgeTotalB" class="text-amber-400 font-semibold">0.0</span> · 峰值 <span id="badgeMaxB" class="text-sky-400 font-semibold">0.00</span>
+              </div>
+            </div>
+
+            <!-- 動態菌種圖例 / Inferno Colorbar 圖例 -->
+            <div id="legendStrainsBar" class="w-full max-w-[320px] mt-3.5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px]">
+              <!-- 由 JS 動態更新各菌種顏色與佔比 -->
+            </div>
+            <div id="legendInfernoBar" class="w-full max-w-[320px] mt-3.5 hidden flex-col gap-1">
+              <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #000004, #1b0c41, #4a0c6b, #781c6d, #a52c60, #cf4446, #ed6925, #fb9b06, #f7d13d, #fcffa4);"></div>
+              <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                <span>0.00 (無菌)</span>
+                <span>0.25</span>
+                <span>0.50</span>
+                <span>0.75</span>
+                <span>1.00 (飽和 K)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右培養皿：微環境場 (營養鹽 / 局部 pH / 局部含氧量 / 抗菌毒素) -->
+          <div class="w-full flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-2.5 px-1 gap-2">
+              <div class="flex items-center gap-1.5">
+                <span id="rightDishDot" class="w-2.5 h-2.5 rounded-full bg-teal-400 shadow-[0_0_8px_#2dd4bf]"></span>
+                <h2 id="rightDishTitle" class="text-sm font-semibold text-slate-100">
+                  營養鹽濃度 <span class="font-mono text-xs text-slate-400">c(x,y,t)</span>
+                </h2>
+              </div>
+              <!-- 右培養皿場域切換按鈕群 -->
+              <div class="seg-group">
+                <button id="envViewNutrient" class="env-view-btn seg-btn active">
+                  營養 c
+                </button>
+                <button id="envViewPH" class="env-view-btn seg-btn">
+                  酸鹼 pH
+                </button>
+                <button id="envViewO2" class="env-view-btn px-2 py-0.5 rounded-md font-medium transition text-slate-400 hover:text-slate-200">
+                  含氧 O₂
+                </button>
+                <button id="envViewToxin" class="env-view-btn seg-btn">
+                  毒素 T
+                </button>
+              </div>
+            </div>
+
+            <!-- 培養皿本體 -->
+            <div class="dish">
+              <canvas id="canvasNutrient" class="petri-canvas w-full h-full"></canvas>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm text-[10px] font-mono text-slate-300 whitespace-nowrap shadow">
+                No-Flux 圓形邊界 · R = 70
+              </div>
+            </div>
+
+            <!-- 右培養皿動態 Colorbar 圖例 -->
+            <div class="w-full max-w-[320px] mt-3.5 flex flex-col gap-1">
+              <div id="legendNutrient">
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #440154, #482878, #3e4989, #31688e, #26828e, #1f9e89, #35b779, #6ece58, #b5de2b, #fde725);"></div>
+                <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                  <span>0.00 (耗盡)</span>
+                  <span>0.25</span>
+                  <span>0.50</span>
+                  <span>0.75</span>
+                  <span>1.00 (飽和)</span>
+                </div>
+              </div>
+              <div id="legendPH" class="hidden">
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6);"></div>
+                <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                  <span>4.0 (強酸)</span>
+                  <span>5.5</span>
+                  <span>7.0 (中性)</span>
+                  <span>8.5</span>
+                  <span>10.0 (強鹼)</span>
+                </div>
+              </div>
+              <div id="legendO2" class="hidden">
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #090d16, #1e3a8a, #0284c7, #38bdf8, #e0f2fe);"></div>
+                <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                  <span>0% (缺氧)</span>
+                  <span>25%</span>
+                  <span>50%</span>
+                  <span>75%</span>
+                  <span>100% (飽和)</span>
+                </div>
+              </div>
+              <div id="legendToxin" class="hidden">
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #090d16, #4c1d95, #9333ea, #e879f9, #fdf4ff);"></div>
+                <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                  <span>0.00 (無毒)</span>
+                  <span>0.25</span>
+                  <span>0.50</span>
+                  <span>0.75</span>
+                  <span>1.00 (高濃度)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 互動提示與游標探針資訊列 -->
+        <div class="mt-5 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3 text-slate-400">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+              <span>按住滑鼠/手指拖曳可<strong class="text-slate-200 font-medium">連續畫線接種（無數量上限）</strong></span>
+            </span>
+            <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-800">
+              <span class="text-[11px] text-slate-400">畫筆粗細</span>
+              <input id="paramBrush" type="range" min="1.0" max="6.0" step="0.5" value="2.2" class="w-16" />
+              <span id="valBrush" class="font-mono text-[11px] text-sky-400 font-semibold">2.2</span>
+            </div>
+          </div>
+          <div id="probeReadout" class="font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
+            游標探針：將滑鼠移至培養皿內檢視局部數值
+          </div>
+        </div>
+      </div>
+
+      <!-- 演化時間軸快照列 (對應原 Python Matplotlib 6 張子圖) -->
+      <div class="card">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-semibold text-slate-100">時間演化快照序列 (Snapshots)</h3>
+            <span class="text-[11px] text-slate-400">自動每 200 steps 擷取 (step 0 ~ 1200+)</span>
+          </div>
+          <button id="btnCaptureSnapshot" class="btn">
+            + 手動擷取目前畫面
+          </button>
+        </div>
+
+        <div id="snapshotsContainer" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
+          <!-- 動態產生快照卡片 -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 右側：即時遙測數據與物理參數控制面板 (4 cols) -->
+    <aside class="sidebar">
+
+      <!-- 即時遙測統計與趨勢圖 -->
+      <div class="card">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold text-slate-100">即時培養皿遙測 (Telemetry)</h3>
+          <span class="text-[11px] font-mono text-slate-400">R = 70 · N = 160×160</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">總生物量 ∫b dA</div>
+            <div id="metricTotalBiomass" class="font-mono text-sm font-bold text-amber-400 mt-0.5">0.0</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">平均營養濃度 c̄</div>
+            <div id="metricMeanNutrient" class="font-mono text-sm font-bold text-teal-400 mt-0.5">1.000</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">菌落覆蓋率</div>
+            <div id="metricCoverage" class="font-mono text-sm font-bold text-sky-400 mt-0.5">0.0%</div>
+          </div>
+        </div>
+
+        <!-- 趨勢折線圖 -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-400 mb-1 px-1">
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>總生物量</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-400"></span>平均營養鹽</span>
+          </div>
+          <canvas id="canvasChart" class="w-full h-24 block"></canvas>
+        </div>
+      </div>
+
+      <!-- 物理參數滑桿控制區 -->
+      <div class="card flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-slate-100">環境與選定菌種專屬參數設定</h3>
+            <button id="btnResetParams" class="btn btn-danger">
+              重設該菌預設值
+            </button>
+          </div>
+
+          <div class="space-y-4 text-xs">
+
+            <!-- 分類一：環境因子與基質條件 (統一琥珀金色系 amber) -->
+            <div class="p-3 rounded-xl bg-amber-950/15 border border-amber-500/25 space-y-2.5">
+              <div class="flex items-center justify-between border-b border-amber-500/20 pb-1.5">
+                <span class="text-amber-300 font-semibold flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                  1. 全域環境因子與基質條件
+                </span>
+                <span class="text-[10px] font-mono text-amber-400/80">Global Environment</span>
+              </div>
+
+              <!-- 環境溫度 T & 環境基準 pH_env -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramEnvT" class="text-amber-100/90">環境溫度 $T$</label>
+                    <span id="valEnvT" class="font-mono text-amber-300 font-semibold">37.0°C</span>
+                  </div>
+                  <input id="paramEnvT" type="range" min="10" max="55" step="0.5" value="37.0" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramEnvPH" class="text-amber-100/90">環境基準 $\text{pH}_{\text{env}}$</label>
+                    <span id="valEnvPH" class="font-mono text-amber-300 font-semibold">7.0</span>
+                  </div>
+                  <input id="paramEnvPH" type="range" min="3.5" max="10.0" step="0.1" value="7.0" class="w-full" />
+                </div>
+              </div>
+
+              <!-- 環境含氧 O2 & 環境濕度 H -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramEnvO2" class="text-amber-100/90">環境含氧 $O_2$</label>
+                    <span id="valEnvO2" class="font-mono text-amber-300 font-semibold">21%</span>
+                  </div>
+                  <input id="paramEnvO2" type="range" min="0" max="100" step="1" value="21" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramEnvH" class="text-amber-100/90">環境濕度 $H$</label>
+                    <span id="valEnvH" class="font-mono text-amber-300 font-semibold">85%</span>
+                  </div>
+                  <input id="paramEnvH" type="range" min="10" max="100" step="1" value="85" class="w-full" />
+                </div>
+              </div>
+
+              <!-- 基質營養補充率 s & 營養擴散係數 Dc -->
+              <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramS" class="text-amber-100/90">基質營養補充率 $s$</label>
+                    <span id="valS" class="font-mono text-amber-300 font-semibold">0.0010</span>
+                  </div>
+                  <input id="paramS" type="range" min="0.0000" max="0.0050" step="0.0002" value="0.0010" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramDc" class="text-amber-100/90">營養擴散係數 $D_c$</label>
+                    <span id="valDc" class="font-mono text-amber-300 font-semibold">0.350</span>
+                  </div>
+                  <input id="paramDc" type="range" min="0.05" max="0.80" step="0.01" value="0.35" class="w-full" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 分類二：選定菌種之識別、顏色與生理代謝屬性 (統一晴空藍色系 sky) -->
+            <div class="p-3 rounded-xl bg-sky-950/15 border border-sky-500/25 space-y-2.5">
+              <div class="flex items-center justify-between border-b border-sky-500/20 pb-1.5">
+                <span class="text-sky-300 font-semibold flex items-center gap-1.5">
+                  <span id="editingSpeciesDot" class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                  2. 菌種識別與生理代謝屬性
+                </span>
+                <span id="fitnessBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                  平均適應度 $\bar{E}_k = \mathbf{1.00}$
+                </span>
+              </div>
+
+              <!-- 菌種名稱編輯與調色盤選擇器 -->
+              <div class="bg-slate-950/60 p-2 rounded-lg border border-sky-500/20 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <input id="inputSpeciesName" type="text" value="大腸桿菌 E. coli" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-sky-100 font-semibold focus:outline-none focus:border-sky-400 flex-1" />
+                  <button id="btnDeleteSpecies" class="btn btn-danger" title="刪除此菌種">
+                    刪除
+                  </button>
+                </div>
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="text-[10px] text-sky-200/80 whitespace-nowrap">螢光色票：</span>
+                  <div id="colorPalettePicker" class="flex flex-wrap items-center gap-1.5">
+                    <!-- 由 JS 生成 10 色可選色票 -->
+                  </div>
+                </div>
+              </div>
+
+              <div id="fitnessBreakdown" class="text-[10px] font-mono text-sky-200/80 flex flex-wrap justify-between gap-1 bg-slate-950/60 px-2 py-1 rounded-lg border border-sky-500/20">
+                <span>$f_T$: <strong id="fitT" class="text-sky-300">1.00</strong></span>
+                <span>$\bar{f}_{\text{pH}}$: <strong id="fitPH" class="text-sky-300">1.00</strong></span>
+                <span>$\bar{f}_{O_2}$: <strong id="fitO2" class="text-sky-300">1.00</strong></span>
+                <span>$f_H$: <strong id="fitH" class="text-sky-300">1.00</strong></span>
+                <span>$\overline{\text{pH}}$: <strong id="meanLocalPH" class="text-sky-300">7.00</strong></span>
+                <span>$\overline{O_2}$: <strong id="meanLocalO2" class="text-sky-300">21%</strong></span>
+              </div>
+
+              <!-- 細菌最適環境條件 -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramOptT" class="text-sky-100/90">最適溫度 $T_{\text{opt},k}$</label>
+                    <span id="valOptT" class="font-mono text-sky-300 font-semibold">37.0°C</span>
+                  </div>
+                  <input id="paramOptT" type="range" min="15" max="50" step="0.5" value="37.0" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramOptPH" class="text-sky-100/90">最適酸鹼 $\text{pH}_{\text{opt},k}$</label>
+                    <span id="valOptPH" class="font-mono text-sky-300 font-semibold">7.0</span>
+                  </div>
+                  <input id="paramOptPH" type="range" min="4.0" max="9.5" step="0.1" value="7.0" class="w-full" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramOptO2" class="text-sky-100/90">最適含氧 $O_{2,\text{opt},k}$</label>
+                    <span id="valOptO2" class="font-mono text-sky-300 font-semibold">21%</span>
+                  </div>
+                  <input id="paramOptO2" type="range" min="0" max="100" step="1" value="21" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramOptH" class="text-sky-100/90">最適濕度 $H_{\text{opt},k}$</label>
+                    <span id="valOptH" class="font-mono text-sky-300 font-semibold">85%</span>
+                  </div>
+                  <input id="paramOptH" type="range" min="30" max="100" step="1" value="85" class="w-full" />
+                </div>
+              </div>
+
+              <!-- 細菌微幅 pH 調節能力 alpha_pH -->
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="paramAlphaPH" class="text-sky-100/90">pH 調節能力 $\alpha_{\text{pH},k}$ <span class="text-[10px] text-sky-300/70">(負=產酸 / 正=產鹼)</span></label>
+                  <span id="valAlphaPH" class="font-mono text-sky-300 font-semibold">-0.004</span>
+                </div>
+                <input id="paramAlphaPH" type="range" min="-0.030" max="0.030" step="0.002" value="-0.004" class="w-full" />
+              </div>
+
+              <!-- 毒素分泌速率 p_T & 毒素敏感度 gamma_T -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramToxinProd" class="text-sky-100/90">毒素分泌率 $p_{T,k}$</label>
+                    <span id="valToxinProd" class="font-mono text-sky-300 font-semibold">0.000</span>
+                  </div>
+                  <input id="paramToxinProd" type="range" min="0.000" max="0.030" step="0.001" value="0.000" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramToxinSens" class="text-sky-100/90">受毒素影響度 $\gamma_{T,k}$</label>
+                    <span id="valToxinSens" class="font-mono text-sky-300 font-semibold">0.035</span>
+                  </div>
+                  <input id="paramToxinSens" type="range" min="0.000" max="0.080" step="0.002" value="0.035" class="w-full" />
+                </div>
+              </div>
+
+              <!-- mu_max & Kc -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramMu" class="text-sky-100/90">最大比生長率 $\mu_{\max,k}$</label>
+                    <span id="valMu" class="font-mono text-sky-300 font-semibold">0.052</span>
+                  </div>
+                  <input id="paramMu" type="range" min="0.005" max="0.10" step="0.001" value="0.052" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramKc" class="text-sky-100/90">半飽和常數 $K_{c,k}$</label>
+                    <span id="valKc" class="font-mono text-sky-300 font-semibold">0.180</span>
+                  </div>
+                  <input id="paramKc" type="range" min="0.02" max="0.60" step="0.01" value="0.18" class="w-full" />
+                </div>
+              </div>
+
+              <!-- q & sigma_eta -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramQ" class="text-sky-100/90">營養消耗係數 $q_k$</label>
+                    <span id="valQ" class="font-mono text-sky-300 font-semibold">2.40</span>
+                  </div>
+                  <input id="paramQ" type="range" min="0.5" max="5.0" step="0.1" value="2.4" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramSigma" class="text-sky-100/90">生長隨機雜訊 $\sigma_{\eta,k}$</label>
+                    <span id="valSigma" class="font-mono text-sky-300 font-semibold">0.45</span>
+                  </div>
+                  <input id="paramSigma" type="range" min="0.00" max="1.20" step="0.02" value="0.45" class="w-full" />
+                </div>
+              </div>
+
+              <!-- num_colonies -->
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="paramColonies" class="text-sky-100/90">每次點撒菌落數 $N_0$</label>
+                  <span id="valColonies" class="font-mono text-sky-300 font-semibold">8</span>
+                </div>
+                <input id="paramColonies" type="range" min="1" max="24" step="1" value="8" class="w-full" />
+              </div>
+            </div>
+
+            <!-- 分類三：選定菌種之移動、聚集與獨立相分離屬性 (統一翡翠綠色系 emerald) -->
+            <div class="p-3 rounded-xl bg-emerald-950/15 border border-emerald-500/25 space-y-2.5">
+              <div class="flex items-center justify-between border-b border-emerald-500/20 pb-1.5">
+                <span class="text-emerald-300 font-semibold flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  3. 該菌移動、聚集與獨立相分離屬性
+                </span>
+                <span class="text-[10px] font-mono text-emerald-400/80">Per-Species Phase Flux</span>
+              </div>
+
+              <!-- Db & chi -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramDb" class="text-emerald-100/90">基礎擴散係數 $D_{b,k}$</label>
+                    <span id="valDb" class="font-mono text-emerald-300 font-semibold">0.110</span>
+                  </div>
+                  <input id="paramDb" type="range" min="0.005" max="0.25" step="0.005" value="0.110" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramChi" class="text-emerald-100/90">自我聚集強度 $\chi_k$</label>
+                    <span id="valChi" class="font-mono text-emerald-300 font-semibold">0.02</span>
+                  </div>
+                  <input id="paramChi" type="range" min="0.00" max="1.20" step="0.02" value="0.02" class="w-full" />
+                </div>
+              </div>
+
+              <!-- M_ch & kappa_ch -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramChM" class="text-emerald-100/90">獨立相分離遷移率 $M_{\text{ch},k}$</label>
+                    <span id="valChM" class="font-mono text-emerald-300 font-semibold">0.050</span>
+                  </div>
+                  <input id="paramChM" type="range" min="0.000" max="0.250" step="0.005" value="0.050" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="paramChKappa" class="text-emerald-100/90">相界表面張力 $\kappa_{\text{ch},k}$</label>
+                    <span id="valChKappa" class="font-mono text-emerald-300 font-semibold">0.70</span>
+                  </div>
+                  <input id="paramChKappa" type="range" min="0.10" max="1.60" step="0.05" value="0.70" class="w-full" />
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 可摺疊 LaTeX 數學模型方程式參考卡片 (兩大部分：第 k 種細菌演化方程式 + 微環境場演化) -->
+        <details class="mt-4 pt-3 border-t border-slate-800/80 group" open>
+          <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-200 hover:text-sky-400 transition select-none">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 19h16M4 5h16M9 5l6 14M15 5L9 19"/>
+              </svg>
+              多菌種競爭耦合偏微分方程式
+            </span>
+            <span class="text-[10px] font-mono text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="mt-2.5 bg-slate-950/85 border border-slate-800/90 rounded-xl p-3 text-[11px] text-slate-200 space-y-3 overflow-x-auto">
+            <!-- 第一部分：第 k 種細菌演化方程式 -->
+            <div>
+              <div class="text-sky-400 font-semibold mb-1.5">第一部分：第 $k$ 種細菌演化方程式（$\phi_k = b_k / K$）</div>
+              <div class="py-1">
+                $$\begin{aligned}
+                \frac{\partial b_k}{\partial t} &= \underbrace{\mu_k(c)\, E_k(x,y)\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \left(1 + \sigma_{\eta,k}\sqrt{\Delta t}\,\eta_k\right)}_{\text{環境加權生長}} \\
+                &\quad + \underbrace{D_{b,k}^{\text{eff}} \nabla^2 b_k}_{\text{濕度調節擴散}} - \underbrace{\nabla \cdot \left[\chi_k\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \nabla b_k\right]}_{\text{自我聚集}} \\
+                &\quad + \underbrace{\nabla \cdot \left\{M_{\text{ch},k} \phi_k \nabla \Big[2\phi_k(1-\phi_k)(1-2\phi_k) - \kappa_{\text{ch},k}\nabla^2\phi_k\Big]\right\}}_{\text{相分離}} \\
+                &\quad - \underbrace{d\big(1 - E_k(x,y)\big)\,b_k}_{\text{逆境衰亡}} - \underbrace{\gamma_{T,k} T \, b_k}_{\text{毒殺}}
+                \end{aligned}$$
+              </div>
+              <div class="text-[10px] text-slate-400 mt-1">
+                其中 $\mu_k(c) = \dfrac{\mu_{\max,k}\,c}{K_{c,k} + c}$，環境適應度 $E_k(x,y) = f_T(T)\,f_{\text{pH},k}(\text{pH})\,f_{O_2,k}(O_2)\,f_H(H)$。
+              </div>
+            </div>
+
+            <!-- 第二部分：微環境場演化（養分、酸鹼、含氧、毒素） -->
+            <div class="border-t border-slate-800/70 pt-2.5">
+              <div class="text-amber-400 font-semibold mb-1.5">第二部分：微環境場演化（養分、酸鹼、含氧、毒素）</div>
+              <div class="py-1 space-y-2">
+                <div>
+                  <div class="text-[10px] text-teal-300/90 font-medium">1. 養分濃度場 $c(x,y,t)$：</div>
+                  $$\frac{\partial c}{\partial t} = \underbrace{D_c \nabla^2 c}_{\text{養分擴散}} - \sum_{k=1}^{M} \underbrace{q_k\,\mu_k(c)\,E_k(x,y)\,b_k}_{\text{多菌種共同消耗}} + \underbrace{s(1 - c)}_{\text{基質補充}}$$
+                </div>
+                <div>
+                  <div class="text-[10px] text-emerald-300/90 font-medium">2. 酸鹼度場 $\text{pH}(x,y,t)$：</div>
+                  $$\frac{\partial (\text{pH})}{\partial t} = \underbrace{D_{\text{pH}} \nabla^2 (\text{pH})}_{\text{離子擴散}} + \sum_{k=1}^{M} \underbrace{\alpha_{\text{pH},k} \frac{c}{K_{c,k} + c} b_k}_{\text{代謝產酸/產鹼}} + \underbrace{\beta_{\text{buf}} (\text{pH}_{\text{env}} - \text{pH})}_{\text{緩衝液平衡}}$$
+                </div>
+                <div>
+                  <div class="text-[10px] text-sky-300/90 font-medium">3. 含氧量場 $O_2(x,y,t)$：</div>
+                  $$\frac{\partial O_2}{\partial t} = \underbrace{D_{O_2} \nabla^2 O_2}_{\text{氧氣擴散}} - \sum_{k=1}^{M} \underbrace{q_{O_2,k} \frac{c}{K_{c,k} + c} \frac{O_2}{5 + O_2} b_k}_{\text{好氧呼吸消耗}} + \underbrace{k_{La} (O_{2,\text{env}} - O_2)}_{\text{空氣溶氧補充}}$$
+                </div>
+                <div>
+                  <div class="text-[10px] text-purple-300/90 font-medium">4. 抗菌毒素場 $T(x,y,t)$：</div>
+                  $$\frac{\partial T}{\partial t} = \underbrace{D_T \nabla^2 T}_{\text{毒素擴散}} + \sum_{k=1}^{M} \underbrace{p_{T,k} \frac{c}{K_{c,k} + c} b_k}_{\text{毒素分泌}} - \underbrace{\lambda_T T}_{\text{自然降解}}$$
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 多菌種生態競爭反應擴散模擬器 (Multi-Species 2D Reaction-Diffusion-Phase PDE)
+     * - 網格解析度 N = 160, dx = 1.0, dt = 0.15, 圓形培養皿遮罩 R = 70
+     * - 每種細菌擁有獨立的生長、環境最適、毒素分泌/敏感度、擴散、聚集與獨立 Cahn-Hilliard 相分離通量
+     * ============================================================================
+     */
+
+    // 1. 計算域與時間離散常數
+    // 計算域：共用的 160×160 圓形培養皿（半徑 70 格），詳見 shared/dish-grid.js
+    const { N, SIZE, R } = DishGrid;
+    const dx = 1.0;
+    const invDx = 1.0 / dx;
+    const invDx2 = 1.0 / (dx * dx);
+    const dt = 0.15;
+    const sqrtDt = Math.sqrt(dt);
+    const K = 1.0;
+    const MAX_SPECIES = 10;
+
+    const D_PH = 0.22;      // 酸鹼離子擴散係數
+    const BETA_BUF = 0.008; // 瓊脂緩衝液回拉速率
+    const D_O2 = 0.30;      // 溶氧擴散係數
+    const K_LA = 0.015;     // 空氣-瓊脂界面溶氧補充速率
+    const D_TOX = 0.18;     // 抗菌毒素擴散係數
+    const LAMBDA_TOX = 0.006; // 毒素自然降解速率
+
+    // 10 組高辨識度實驗室螢光色票（供使用者為每個菌種挑選顏色）
+    const COLOR_PALETTE = [
+      { name: '螢光晴空藍', hex: '#38bdf8', rgb: [56, 189, 248] },
+      { name: '生物膜翠綠', hex: '#34d399', rgb: [52, 211, 153] },
+      { name: '乳酸琥珀黃', hex: '#fbbf24', rgb: [251, 191, 36] },
+      { name: '綠膿螢光紫', hex: '#c084fc', rgb: [192, 132, 252] },
+      { name: '葡萄珊瑚紅', hex: '#fb7185', rgb: [251, 113, 133] },
+      { name: '霓虹洋紅',   hex: '#f472b6', rgb: [244, 114, 182] },
+      { name: '青檸萊姆綠', hex: '#a3e635', rgb: [163, 230, 53] },
+      { name: '烈焰亮橘',   hex: '#fb923c', rgb: [251, 146, 60] },
+      { name: '深海電光藍', hex: '#60a5fa', rgb: [96, 165, 250] },
+      { name: '冰晶薄荷青', hex: '#2dd4bf', rgb: [45, 212, 191] }
+    ];
+
+    // 5 種預設真實細菌生態競爭模板
+    const DEFAULT_SPECIES_TEMPLATES = [
+      {
+        id: 'ecoli',
+        name: '大腸桿菌 E. coli',
+        shortName: '大腸桿菌',
+        colorHex: '#38bdf8',
+        colorRgb: [56, 189, 248],
+        optT: 37.0, optPH: 7.0, alphaPH: -0.004,
+        optO2: 21.0, qO2: 0.75, optH: 88.0,
+        toxinProd: 0.000, toxinSens: 0.036,
+        mu_max: 0.052, Kc: 0.180, q: 2.40, sigma_eta: 0.45,
+        Db: 0.110, chi: 0.02, M_ch: 0.045, kappa_ch: 0.75
+      },
+      {
+        id: 'bsubtilis',
+        name: '枯草桿菌 B. subtilis',
+        shortName: '枯草桿菌',
+        colorHex: '#34d399',
+        colorRgb: [52, 211, 153],
+        optT: 40.0, optPH: 7.2, alphaPH: 0.000,
+        optO2: 25.0, qO2: 0.90, optH: 60.0,
+        toxinProd: 0.004, toxinSens: 0.016,
+        mu_max: 0.039, Kc: 0.200, q: 2.60, sigma_eta: 0.58,
+        Db: 0.055, chi: 0.16, M_ch: 0.075, kappa_ch: 0.60
+      },
+      {
+        id: 'lacto',
+        name: '乳酸桿菌 L. plantarum',
+        shortName: '乳酸桿菌',
+        colorHex: '#fbbf24',
+        colorRgb: [251, 191, 36],
+        optT: 32.0, optPH: 5.4, alphaPH: -0.022,
+        optO2: 8.0, qO2: 0.25, optH: 82.0,
+        toxinProd: 0.002, toxinSens: 0.018,
+        mu_max: 0.038, Kc: 0.200, q: 2.20, sigma_eta: 0.45,
+        Db: 0.075, chi: 0.08, M_ch: 0.060, kappa_ch: 0.68
+      },
+      {
+        id: 'paeruginosa',
+        name: '綠膿桿菌 P. aeruginosa',
+        shortName: '綠膿桿菌',
+        colorHex: '#c084fc',
+        colorRgb: [192, 132, 252],
+        optT: 37.0, optPH: 7.4, alphaPH: 0.002,
+        optO2: 30.0, qO2: 1.15, optH: 80.0,
+        toxinProd: 0.018, toxinSens: 0.002,
+        mu_max: 0.041, Kc: 0.190, q: 2.70, sigma_eta: 0.50,
+        Db: 0.085, chi: 0.12, M_ch: 0.065, kappa_ch: 0.65
+      },
+      {
+        id: 'saureus',
+        name: '金黃色葡萄球菌 S. aureus',
+        shortName: '金黃葡萄球菌',
+        colorHex: '#fb7185',
+        colorRgb: [251, 113, 133],
+        optT: 37.0, optPH: 6.8, alphaPH: -0.005,
+        optO2: 18.0, qO2: 0.65, optH: 65.0,
+        toxinProd: 0.000, toxinSens: 0.006,
+        mu_max: 0.034, Kc: 0.210, q: 2.30, sigma_eta: 0.40,
+        Db: 0.042, chi: 0.18, M_ch: 0.080, kappa_ch: 0.55
+      }
+    ];
+
+    // 全域培養皿環境與撒菌數量設定
+    const globalEnv = {
+      envT: 37.0,
+      envPH: 7.0,
+      envO2: 21.0,
+      envH: 85.0,
+      s: 0.0010,
+      Dc: 0.350,
+      num_colonies: 8
+    };
+
+    // 計算指定菌種 sp 的全域因子 (T, H) 與局部 pH、O2 適應度
+    function computeSpeciesGlobalFactors(sp) {
+      const dT = globalEnv.envT - sp.optT;
+      const sigT = dT > 0 ? 6.0 : 8.5;
+      const fT = Math.exp(-(dT * dT) / (2.0 * sigT * sigT));
+
+      const dH = globalEnv.envH - sp.optH;
+      const fH = Math.exp(-(dH * dH) / (2.0 * 24.0 * 24.0));
+
+      const humidityMotility = Math.pow(Math.max(0.15, globalEnv.envH / 85.0), 1.2);
+      const DbEff = sp.Db * humidityMotility;
+
+      return { fT, fH, fBase: fT * fH, DbEff };
+    }
+
+    function computeSpeciesPHFitness(sp, localPH) {
+      const dPH = localPH - sp.optPH;
+      return Math.exp(-(dPH * dPH) / (2.0 * 1.15 * 1.15));
+    }
+
+    function computeSpeciesO2Fitness(sp, localO2) {
+      const dO2 = localO2 - sp.optO2;
+      return Math.exp(-(dO2 * dO2) / (2.0 * 22.0 * 22.0));
+    }
+
+    // 2. 圓形培養皿遮罩、鄰居索引表與 8 鄰居各向同性有限體積介面 (Edges)
+    //    五個模擬器共用同一份，在 shared/dish-grid.js 預先計算
+    //    介面權重：水平/垂直 2/3、對角線 1/6（以 dx = 1 計），嚴格保持總質量守恆
+    const {
+      mask, dishIndices, dishCellCount,
+      nUp, nDown, nLeft, nRight,
+      numEdges, buildColormapLUT
+    } = DishGrid;
+    const edgeA_Arr = DishGrid.edgeA;
+    const edgeB_Arr = DishGrid.edgeB;
+    const edgeWeight_Arr = DishGrid.edgeWeight;
+
+    // 3. 預計算色表 (Inferno, Viridis, pH, O2, Toxin)
+    const INFERNO_LUT = buildColormapLUT([
+      [0.00, [0, 0, 4]], [0.13, [27, 12, 65]], [0.25, [74, 12, 107]],
+      [0.38, [120, 28, 109]], [0.50, [165, 44, 96]], [0.63, [207, 68, 70]],
+      [0.75, [237, 105, 37]], [0.88, [251, 155, 6]], [0.95, [247, 209, 61]],
+      [1.00, [252, 255, 164]]
+    ]);
+
+    const VIRIDIS_LUT = buildColormapLUT([
+      [0.00, [68, 1, 84]], [0.13, [72, 40, 120]], [0.25, [62, 73, 137]],
+      [0.38, [49, 104, 142]], [0.50, [38, 130, 142]], [0.63, [31, 158, 137]],
+      [0.75, [53, 183, 121]], [0.88, [110, 206, 88]], [0.95, [181, 222, 43]],
+      [1.00, [253, 231, 37]]
+    ]);
+
+    const PH_LUT = buildColormapLUT([
+      [0.00, [239, 68, 68]], [0.25, [245, 158, 11]], [0.50, [16, 185, 129]],
+      [0.75, [59, 130, 246]], [1.00, [139, 92, 246]]
+    ]);
+
+    const O2_LUT = buildColormapLUT([
+      [0.00, [9, 13, 22]], [0.25, [30, 58, 138]], [0.50, [2, 132, 199]],
+      [0.75, [56, 189, 248]], [1.00, [224, 242, 254]]
+    ]);
+
+    const TOXIN_LUT = buildColormapLUT([
+      [0.00, [9, 13, 22]], [0.25, [76, 29, 149]], [0.50, [147, 51, 234]],
+      [0.75, [232, 121, 249]], [1.00, [253, 244, 255]]
+    ]);
+
+    // 4. 多菌種狀態與雙緩衝模擬場陣列
+    let speciesList = [];
+    let selectedSpeciesIdx = 0;
+
+    const totalB = new Float32Array(SIZE);
+    let nutrient = new Float32Array(SIZE);
+    let nextNutrient = new Float32Array(SIZE);
+    let localPHField = new Float32Array(SIZE);
+    let nextLocalPHField = new Float32Array(SIZE);
+    let localO2Field = new Float32Array(SIZE);
+    let nextLocalO2Field = new Float32Array(SIZE);
+    let toxinField = new Float32Array(SIZE);
+    let nextToxinField = new Float32Array(SIZE);
+
+    // 獨立菌種聚集與相分離運算緩衝區
+    const sensedSpeciesB = new Float32Array(SIZE);
+    const phiSpecies = new Float32Array(SIZE);
+    const chemPotSpecies = new Float32Array(SIZE);
+    const edgeFluxSpecies = new Float32Array(numEdges);
+    const cellOutflow = new Float32Array(SIZE);
+
+    let stepCount = 0;
+    let isRunning = false;
+    let stepsPerFrame = 8;
+    let renderMode = 'strains';
+    let rightEnvView = 'nutrient';
+    let snapshots = [];
+    let historyTelemetry = [];
+
+    // Box-Muller 常態分佈隨機數產生器
+    const nextGaussian = DishGrid.createGaussianSampler();
+
+    function createSpeciesFromTemplate(tpl) {
+      return {
+        ...tpl,
+        colorRgb: [...tpl.colorRgb],
+        curr: new Float32Array(SIZE),
+        next: new Float32Array(SIZE),
+        totalMass: 0
+      };
+    }
+
+    function initDefaultSpecies() {
+      speciesList = DEFAULT_SPECIES_TEMPLATES.map(tpl => createSpeciesFromTemplate(tpl));
+      selectedSpeciesIdx = 0;
+      renderSpeciesSelectorUI();
+      syncSlidersFromSelectedSpecies();
+    }
+
+    // 5. 初始化與播種函式
+    let brushSigma = 2.2;
+    const brushSlider = document.getElementById('paramBrush');
+    const brushLabel = document.getElementById('valBrush');
+    brushSlider.addEventListener('input', () => {
+      brushSigma = parseFloat(brushSlider.value);
+      brushLabel.textContent = brushSigma.toFixed(1);
+    });
+
+    function stampToSpecies(spIdx, cx, cy, sigma, amplitude) {
+      if (spIdx < 0 || spIdx >= speciesList.length) return;
+      const arr = speciesList[spIdx].curr;
+      const half = N >> 1;
+      const twoSigmaSq = 2 * sigma * sigma;
+      const cutoffSq = twoSigmaSq * 9;
+
+      const minGx = Math.max(0, Math.floor(cx + half - sigma * 3));
+      const maxGx = Math.min(N - 1, Math.ceil(cx + half + sigma * 3));
+      const minGy = Math.max(0, Math.floor(cy + half - sigma * 3));
+      const maxGy = Math.min(N - 1, Math.ceil(cy + half + sigma * 3));
+
+      for (let gy = minGy; gy <= maxGy; gy++) {
+        const y = gy - half;
+        const dy = y - cy;
+        const rowOffset = gy * N;
+        for (let gx = minGx; gx <= maxGx; gx++) {
+          const idx = rowOffset + gx;
+          if (!mask[idx]) continue;
+          const x = gx - half;
+          const dxVal = x - cx;
+          const d2 = dxVal * dxVal + dy * dy;
+          if (d2 < cutoffSq) {
+            const addVal = amplitude * Math.exp(-d2 / twoSigmaSq);
+            arr[idx] = Math.min(K * 1.25, arr[idx] + addVal);
+          }
+        }
+      }
+    }
+
+    function drawSpeciesStroke(spIdx, x0, y0, x1, y1, sigma, amplitude) {
+      const dist = Math.hypot(x1 - x0, y1 - y0);
+      const stepSize = Math.max(0.45, sigma * 0.35);
+      const steps = Math.max(1, Math.ceil(dist / stepSize));
+      const perStampAmp = amplitude * Math.min(1.0, stepSize / (sigma * 0.9));
+
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const px = x0 + (x1 - x0) * t;
+        const py = y0 + (y1 - y0) * t;
+        if (px * px + py * py <= R * R) {
+          stampToSpecies(spIdx, px, py, sigma, perStampAmp);
+        }
+      }
+      recomputeTotalBiomass();
+    }
+
+    function recomputeTotalBiomass() {
+      totalB.fill(0);
+      const numS = speciesList.length;
+      for (let k = 0; k < numS; k++) speciesList[k].totalMass = 0;
+
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        let sum = 0;
+        for (let k = 0; k < numS; k++) {
+          const val = speciesList[k].curr[idx];
+          sum += val;
+          speciesList[k].totalMass += val;
+        }
+        totalB[idx] = sum;
+      }
+    }
+
+    function seedSelectedSpeciesDots() {
+      const maxR = R * 0.8;
+      const maxRSq = maxR * maxR;
+      for (let k = 0; k < globalEnv.num_colonies; k++) {
+        let cx = 0, cy = 0;
+        while (true) {
+          cx = (Math.random() * 2 - 1) * maxR;
+          cy = (Math.random() * 2 - 1) * maxR;
+          if (cx * cx + cy * cy < maxRSq) break;
+        }
+        const sigma = 2.0 + Math.random() * 1.4;
+        const amplitude = 0.16 + Math.random() * 0.14;
+        stampToSpecies(selectedSpeciesIdx, cx, cy, sigma, amplitude);
+      }
+      recomputeTotalBiomass();
+      if (snapshots.length === 0) {
+        captureSnapshot();
+        renderSnapshotsStrip();
+      }
+      renderAll();
+    }
+
+    function seedAllSpeciesMix() {
+      const maxR = R * 0.8;
+      const maxRSq = maxR * maxR;
+      const numS = speciesList.length;
+      for (let spIdx = 0; spIdx < numS; spIdx++) {
+        for (let k = 0; k < 4; k++) {
+          let cx = 0, cy = 0;
+          while (true) {
+            cx = (Math.random() * 2 - 1) * maxR;
+            cy = (Math.random() * 2 - 1) * maxR;
+            if (cx * cx + cy * cy < maxRSq) break;
+          }
+          const sigma = 2.2 + Math.random() * 1.2;
+          const amplitude = 0.20 + Math.random() * 0.12;
+          stampToSpecies(spIdx, cx, cy, sigma, amplitude);
+        }
+      }
+      recomputeTotalBiomass();
+      if (snapshots.length === 0) {
+        captureSnapshot();
+        renderSnapshotsStrip();
+      }
+      renderAll();
+    }
+
+    function scatterSelectedSpeciesStreaks() {
+      const streakCount = 4;
+      const maxR = R * 0.78;
+      for (let s = 0; s < streakCount; s++) {
+        const angle = Math.random() * Math.PI * 2;
+        const perpX = -Math.sin(angle);
+        const perpY = Math.cos(angle);
+        const dirX = Math.cos(angle);
+        const dirY = Math.sin(angle);
+
+        const offsetDist = (Math.random() * 2 - 1) * maxR * 0.65;
+        const centerX = perpX * offsetDist;
+        const centerY = perpY * offsetDist;
+
+        const halfLen = 18 + Math.random() * 24;
+        const curveAmp = (Math.random() * 2 - 1) * 9.0;
+        const sigma = Math.max(1.5, brushSigma * 0.85);
+        const segments = 24;
+
+        let prevX = centerX - dirX * halfLen;
+        let prevY = centerY - dirY * halfLen;
+
+        for (let i = 1; i <= segments; i++) {
+          const u = (i / segments) * 2 - 1;
+          const along = u * halfLen;
+          const bend = (1 - u * u) * curveAmp;
+          const curX = centerX + dirX * along + perpX * bend;
+          const curY = centerY + dirY * along + perpY * bend;
+          drawSpeciesStroke(selectedSpeciesIdx, prevX, prevY, curX, curY, sigma, 0.22);
+          prevX = curX;
+          prevY = curY;
+        }
+      }
+
+      if (snapshots.length === 0) {
+        captureSnapshot();
+        renderSnapshotsStrip();
+      }
+      renderAll();
+    }
+
+    function clearDish() {
+      for (let k = 0; k < speciesList.length; k++) {
+        speciesList[k].curr.fill(0);
+        speciesList[k].next.fill(0);
+        speciesList[k].totalMass = 0;
+      }
+      totalB.fill(0);
+      nutrient.fill(0);
+      toxinField.fill(0);
+      localPHField.fill(globalEnv.envPH);
+      localO2Field.fill(globalEnv.envO2);
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        nutrient[idx] = 1.0;
+        localPHField[idx] = globalEnv.envPH;
+        localO2Field[idx] = globalEnv.envO2;
+        toxinField[idx] = 0.0;
+      }
+      stepCount = 0;
+      snapshots = [];
+      historyTelemetry = [];
+      renderSnapshotsStrip();
+      renderAll();
+    }
+
+    // 6. 核心多菌種 PDE 時間步進
+    function stepSimulation() {
+      const { Dc, s, envPH, envO2 } = globalEnv;
+      const numS = speciesList.length;
+      const invK = 1.0 / K;
+
+      for (let k = 0; k < numS; k++) {
+        const sp = speciesList[k];
+        const bCurr = sp.curr;
+        const bNext = sp.next;
+        const { fBase, DbEff } = computeSpeciesGlobalFactors(sp);
+        const hasNoise = sp.sigma_eta > 1e-6;
+
+        for (let i = 0; i < dishIndices.length; i++) {
+          const idx = dishIndices[i];
+          const bVal = bCurr[idx];
+          const tb = totalB[idx];
+          const cVal = nutrient[idx];
+          const toxVal = toxinField[idx];
+
+          const fPH = computeSpeciesPHFitness(sp, localPHField[idx]);
+          const fO2 = computeSpeciesO2Fitness(sp, localO2Field[idx]);
+          const localE = fBase * fPH * fO2;
+          const stressDeathRate = 0.012 * (1.0 - localE);
+
+          const lapB = (
+            bCurr[nUp[idx]] +
+            bCurr[nDown[idx]] +
+            bCurr[nLeft[idx]] +
+            bCurr[nRight[idx]] -
+            4.0 * bVal
+          ) * invDx2;
+
+          const crowding = tb < K ? (1.0 - tb * invK) : 0.0;
+          const muEff = ((sp.mu_max * cVal) / (sp.Kc + cVal)) * localE;
+
+          let noiseFactor = 1.0;
+          if (hasNoise && bVal > 1e-6 && crowding > 0.0) {
+            noiseFactor = Math.max(0.0, 1.0 + sp.sigma_eta * sqrtDt * nextGaussian());
+          }
+
+          const updated = bVal + dt * (
+            DbEff * lapB +
+            muEff * bVal * crowding * noiseFactor -
+            sp.toxinSens * toxVal * bVal -
+            stressDeathRate * bVal
+          );
+          bNext[idx] = updated > 0.0 ? updated : 0.0;
+        }
+      }
+
+      for (let k = 0; k < numS; k++) {
+        const sp = speciesList[k];
+        const bCurr = sp.curr;
+        const bNext = sp.next;
+        const hasAgg = sp.chi > 1e-6;
+        const hasCH = sp.M_ch > 1e-6;
+
+        if (!hasAgg && !hasCH) continue;
+
+        for (let i = 0; i < dishIndices.length; i++) {
+          const idx = dishIndices[i];
+          const bVal = bCurr[idx];
+          phiSpecies[idx] = Math.min(1.2, bVal * invK);
+          if (hasAgg) {
+            sensedSpeciesB[idx] = 0.5 * bVal + 0.125 * (
+              bCurr[nUp[idx]] + bCurr[nDown[idx]] + bCurr[nLeft[idx]] + bCurr[nRight[idx]]
+            );
+          }
+        }
+
+        if (hasCH) {
+          for (let i = 0; i < dishIndices.length; i++) {
+            const idx = dishIndices[i];
+            const phi = phiSpecies[idx];
+            const lapPhi = (
+              phiSpecies[nUp[idx]] +
+              phiSpecies[nDown[idx]] +
+              phiSpecies[nLeft[idx]] +
+              phiSpecies[nRight[idx]] -
+              4.0 * phi
+            ) * invDx2;
+            const dfDphi = 2.0 * phi * (1.0 - phi) * (1.0 - 2.0 * phi);
+            chemPotSpecies[idx] = dfDphi - sp.kappa_ch * lapPhi;
+          }
+        }
+
+        for (let e = 0; e < numEdges; e++) {
+          const a = edgeA_Arr[e];
+          const b = edgeB_Arr[e];
+          const w = edgeWeight_Arr[e];
+
+          let vEdge = 0.0;
+          if (hasAgg) {
+            const tbFace = 0.5 * (totalB[a] + totalB[b]);
+            const crowdFace = tbFace < K ? (1.0 - tbFace * invK) : 0.0;
+            const gradSensed = (sensedSpeciesB[b] - sensedSpeciesB[a]) * invDx;
+            vEdge += sp.chi * crowdFace * gradSensed;
+          }
+          if (hasCH) {
+            const gradMu = (chemPotSpecies[b] - chemPotSpecies[a]) * invDx;
+            const phiFace = 0.5 * (phiSpecies[a] + phiSpecies[b]);
+            const mobFactor = Math.min(1.0, phiFace * phiFace * 2.5);
+            vEdge += -sp.M_ch * mobFactor * gradMu;
+          }
+          edgeFluxSpecies[e] = dt * vEdge * w;
+        }
+
+        cellOutflow.fill(0);
+        for (let e = 0; e < numEdges; e++) {
+          const f = edgeFluxSpecies[e];
+          if (f > 0.0) {
+            const a = edgeA_Arr[e];
+            cellOutflow[a] += f * bNext[a];
+          } else if (f < 0.0) {
+            const b = edgeB_Arr[e];
+            cellOutflow[b] += (-f) * bNext[b];
+          }
+        }
+
+        for (let e = 0; e < numEdges; e++) {
+          const f = edgeFluxSpecies[e];
+          if (f === 0.0) continue;
+          const a = edgeA_Arr[e];
+          const b = edgeB_Arr[e];
+
+          if (f > 0.0) {
+            const avail = bNext[a];
+            if (avail > 1e-9) {
+              const outSum = cellOutflow[a];
+              const scale = outSum > 0.35 * avail ? (0.35 * avail) / outSum : 1.0;
+              const dM = Math.min(avail * 0.35, f * avail * scale);
+              bNext[a] -= dM;
+              bNext[b] += dM;
+            }
+          } else {
+            const avail = bNext[b];
+            if (avail > 1e-9) {
+              const outSum = cellOutflow[b];
+              const scale = outSum > 0.35 * avail ? (0.35 * avail) / outSum : 1.0;
+              const dM = Math.min(avail * 0.35, (-f) * avail * scale);
+              bNext[b] -= dM;
+              bNext[a] += dM;
+            }
+          }
+        }
+      }
+
+      const spGlobalFactors = speciesList.map(sp => computeSpeciesGlobalFactors(sp));
+
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        const cVal = nutrient[idx];
+        const phVal = localPHField[idx];
+        const o2Val = localO2Field[idx];
+        const toxVal = toxinField[idx];
+
+        const lapC = (nutrient[nUp[idx]] + nutrient[nDown[idx]] + nutrient[nLeft[idx]] + nutrient[nRight[idx]] - 4.0 * cVal) * invDx2;
+        const lapPH = (localPHField[nUp[idx]] + localPHField[nDown[idx]] + localPHField[nLeft[idx]] + localPHField[nRight[idx]] - 4.0 * phVal) * invDx2;
+        const lapO2 = (localO2Field[nUp[idx]] + localO2Field[nDown[idx]] + localO2Field[nLeft[idx]] + localO2Field[nRight[idx]] - 4.0 * o2Val) * invDx2;
+        const lapTox = (toxinField[nUp[idx]] + toxinField[nDown[idx]] + toxinField[nLeft[idx]] + toxinField[nRight[idx]] - 4.0 * toxVal) * invDx2;
+
+        let totalNutConsume = 0.0;
+        let totalPHShift = 0.0;
+        let totalO2Consume = 0.0;
+        let totalToxProd = 0.0;
+        const o2Limitation = o2Val / (5.0 + o2Val);
+
+        for (let k = 0; k < numS; k++) {
+          const sp = speciesList[k];
+          const bk = sp.curr[idx];
+          if (bk <= 1e-8) continue;
+
+          const monod = cVal / (sp.Kc + cVal);
+          const fPH = computeSpeciesPHFitness(sp, phVal);
+          const fO2 = computeSpeciesO2Fitness(sp, o2Val);
+          const localE = spGlobalFactors[k].fBase * fPH * fO2;
+          const muEff = sp.mu_max * monod * localE;
+
+          totalNutConsume += sp.q * muEff * bk;
+          totalPHShift += sp.alphaPH * monod * bk;
+          totalO2Consume += sp.qO2 * monod * o2Limitation * bk;
+          totalToxProd += sp.toxinProd * monod * bk;
+        }
+
+        const updatedC = cVal + dt * (Dc * lapC - totalNutConsume + s * (1.0 - cVal));
+        nextNutrient[idx] = updatedC > 0.0 ? updatedC : 0.0;
+
+        const updatedPH = phVal + dt * (D_PH * lapPH + totalPHShift + BETA_BUF * (envPH - phVal));
+        nextLocalPHField[idx] = Math.min(10.0, Math.max(4.0, updatedPH));
+
+        const updatedO2 = o2Val + dt * (D_O2 * lapO2 - totalO2Consume + K_LA * (envO2 - o2Val));
+        nextLocalO2Field[idx] = Math.min(100.0, Math.max(0.0, updatedO2));
+
+        const updatedTox = toxVal + dt * (D_TOX * lapTox + totalToxProd - LAMBDA_TOX * toxVal);
+        nextToxinField[idx] = Math.min(1.5, updatedTox > 0.0 ? updatedTox : 0.0);
+
+        let newTb = 0.0;
+        for (let k = 0; k < numS; k++) {
+          newTb += speciesList[k].next[idx];
+        }
+        totalB[idx] = newTb;
+      }
+
+      for (let k = 0; k < numS; k++) {
+        const tmp = speciesList[k].curr;
+        speciesList[k].curr = speciesList[k].next;
+        speciesList[k].next = tmp;
+      }
+
+      const tempNut = nutrient; nutrient = nextNutrient; nextNutrient = tempNut;
+      const tempPH = localPHField; localPHField = nextLocalPHField; nextLocalPHField = tempPH;
+      const tempO2 = localO2Field; localO2Field = nextLocalO2Field; nextLocalO2Field = tempO2;
+      const tempTox = toxinField; toxinField = nextToxinField; nextToxinField = tempTox;
+
+      stepCount++;
+
+      if (stepCount % 200 === 0 && snapshots.length < 7) {
+        captureSnapshot();
+        renderSnapshotsStrip();
+      }
+      if (stepCount % 10 === 0) {
+        recordTelemetry();
+      }
+    }
+
+    // 7. 離屏渲染與畫布繪製
+    const canvasBiomass = document.getElementById('canvasBiomass');
+    const canvasNutrient = document.getElementById('canvasNutrient');
+    const ctxBiomass = canvasBiomass.getContext('2d');
+    const ctxNutrient = canvasNutrient.getContext('2d');
+
+    const offscreenB = document.createElement('canvas');
+    offscreenB.width = N; offscreenB.height = N;
+    const offCtxB = offscreenB.getContext('2d');
+    const imgDataB = offCtxB.createImageData(N, N);
+
+    const offscreenC = document.createElement('canvas');
+    offscreenC.width = N; offscreenC.height = N;
+    const offCtxC = offscreenC.getContext('2d');
+    const imgDataC = offCtxC.createImageData(N, N);
+
+    function resizeCanvases() {
+      [canvasBiomass, canvasNutrient].forEach(c => {
+        const rect = c.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const size = Math.max(160, Math.round(rect.width * dpr));
+        if (c.width !== size || c.height !== size) {
+          c.width = size;
+          c.height = size;
+        }
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      const dataB = imgDataB.data;
+      const dataC = imgDataC.data;
+      const numS = speciesList.length;
+
+      let maxB = 0.0;
+      let sumB = 0.0;
+      let sumC = 0.0;
+      let coveredCells = 0;
+
+      for (let k = 0; k < numS; k++) speciesList[k].totalMass = 0;
+
+      for (let y = 0; y < N; y++) {
+        const simY = N - 1 - y;
+        const rowSimOffset = simY * N;
+        const rowImgOffset = y * N;
+
+        for (let x = 0; x < N; x++) {
+          const simIdx = rowSimOffset + x;
+          const pIdx = (rowImgOffset + x) << 2;
+
+          if (!mask[simIdx]) {
+            // 培養皿以外：透明
+            DishGrid.clearPixel(dataB, pIdx);
+            DishGrid.clearPixel(dataC, pIdx);
+            continue;
+          }
+
+          const bVal = totalB[simIdx];
+          const cVal = nutrient[simIdx];
+
+          if (bVal > maxB) maxB = bVal;
+          sumB += bVal;
+          sumC += cVal;
+          if (bVal > 0.05) coveredCells++;
+
+          if (renderMode === 'inferno' || numS === 0) {
+            const normB = Math.min(255, Math.max(0, Math.round((bVal / K) * 255)));
+            const lutIdx = normB * 3;
+            dataB[pIdx]     = INFERNO_LUT[lutIdx];
+            dataB[pIdx + 1] = INFERNO_LUT[lutIdx + 1];
+            dataB[pIdx + 2] = INFERNO_LUT[lutIdx + 2];
+            dataB[pIdx + 3] = 255;
+          } else {
+            let rAcc = 0, gAcc = 0, bAcc = 0;
+            if (bVal > 1e-5) {
+              for (let k = 0; k < numS; k++) {
+                const bk = speciesList[k].curr[simIdx];
+                if (bk > 1e-6) {
+                  speciesList[k].totalMass += bk;
+                  const col = speciesList[k].colorRgb;
+                  rAcc += bk * col[0];
+                  gAcc += bk * col[1];
+                  bAcc += bk * col[2];
+                }
+              }
+              const boost = Math.min(1.35, 0.22 + (bVal / K) * 0.95) / bVal;
+              dataB[pIdx]     = Math.min(255, Math.round(rAcc * boost));
+              dataB[pIdx + 1] = Math.min(255, Math.round(gAcc * boost));
+              dataB[pIdx + 2] = Math.min(255, Math.round(bAcc * boost));
+            } else {
+              dataB[pIdx] = 5; dataB[pIdx + 1] = 8; dataB[pIdx + 2] = 15;
+            }
+            dataB[pIdx + 3] = 255;
+          }
+
+          if (rightEnvView === 'nutrient') {
+            const normC = Math.min(255, Math.max(0, Math.round(cVal * 255)));
+            const cLutIdx = normC * 3;
+            dataC[pIdx]     = VIRIDIS_LUT[cLutIdx];
+            dataC[pIdx + 1] = VIRIDIS_LUT[cLutIdx + 1];
+            dataC[pIdx + 2] = VIRIDIS_LUT[cLutIdx + 2];
+            dataC[pIdx + 3] = 255;
+          } else if (rightEnvView === 'ph') {
+            const normPH = Math.min(255, Math.max(0, Math.round(((localPHField[simIdx] - 4.0) / 6.0) * 255)));
+            const phLutIdx = normPH * 3;
+            dataC[pIdx]     = PH_LUT[phLutIdx];
+            dataC[pIdx + 1] = PH_LUT[phLutIdx + 1];
+            dataC[pIdx + 2] = PH_LUT[phLutIdx + 2];
+            dataC[pIdx + 3] = 255;
+          } else if (rightEnvView === 'o2') {
+            const normO2 = Math.min(255, Math.max(0, Math.round((localO2Field[simIdx] / 100.0) * 255)));
+            const o2LutIdx = normO2 * 3;
+            dataC[pIdx]     = O2_LUT[o2LutIdx];
+            dataC[pIdx + 1] = O2_LUT[o2LutIdx + 1];
+            dataC[pIdx + 2] = O2_LUT[o2LutIdx + 2];
+            dataC[pIdx + 3] = 255;
+          } else {
+            const normTox = Math.min(255, Math.max(0, Math.round(toxinField[simIdx] * 255)));
+            const toxLutIdx = normTox * 3;
+            dataC[pIdx]     = TOXIN_LUT[toxLutIdx];
+            dataC[pIdx + 1] = TOXIN_LUT[toxLutIdx + 1];
+            dataC[pIdx + 2] = TOXIN_LUT[toxLutIdx + 2];
+            dataC[pIdx + 3] = 255;
+          }
+        }
+      }
+
+      offCtxB.putImageData(imgDataB, 0, 0);
+      offCtxC.putImageData(imgDataC, 0, 0);
+
+      DishGrid.paintDish(ctxBiomass, offscreenB);
+      DishGrid.paintDish(ctxNutrient, offscreenC);
+
+      document.getElementById('statStep').textContent = stepCount;
+      document.getElementById('statTime').textContent = (stepCount * dt).toFixed(1);
+      document.getElementById('statMaxB').textContent = maxB.toFixed(3);
+      document.getElementById('badgeTotalB').textContent = sumB.toFixed(1);
+      document.getElementById('badgeMaxB').textContent = maxB.toFixed(2);
+      document.getElementById('activeStrainsCount').textContent = `${numS} 種菌`;
+
+      document.getElementById('metricTotalBiomass').textContent = sumB.toFixed(1);
+      document.getElementById('metricMeanNutrient').textContent = (sumC / dishCellCount).toFixed(3);
+      document.getElementById('metricCoverage').textContent = ((coveredCells / dishCellCount) * 100).toFixed(1) + '%';
+
+      updateSpeciesLegendBar(sumB);
+    }
+
+    function updateSpeciesLegendBar(sumB) {
+      const bar = document.getElementById('legendStrainsBar');
+      if (!bar) return;
+      bar.innerHTML = speciesList.map(sp => {
+        const pct = sumB > 1e-4 ? ((sp.totalMass / sumB) * 100).toFixed(0) : '0';
+        return `<span class="inline-flex items-center gap-1 font-mono text-[10px] text-slate-300">
+          <span class="w-2 h-2 rounded-full" style="background:${sp.colorHex}; box-shadow:0 0 6px ${sp.colorHex}"></span>
+          ${sp.shortName || sp.name.split(' ')[0]} <span class="text-slate-400">${pct}%</span>
+        </span>`;
+      }).join('');
+    }
+
+    // 8. 快照與遙測折線圖
+    function captureSnapshot() {
+      const thumbB = document.createElement('canvas');
+      thumbB.width = N; thumbB.height = N;
+      thumbB.getContext('2d').putImageData(imgDataB, 0, 0);
+
+      const thumbC = document.createElement('canvas');
+      thumbC.width = N; thumbC.height = N;
+      thumbC.getContext('2d').putImageData(imgDataC, 0, 0);
+
+      snapshots.push({
+        step: stepCount,
+        t: (stepCount * dt).toFixed(1),
+        urlB: DishGrid.snapshotURL(thumbB),
+        urlC: DishGrid.snapshotURL(thumbC)
+      });
+    }
+
+    function renderSnapshotsStrip() {
+      const container = document.getElementById('snapshotsContainer');
+      container.innerHTML = '';
+      snapshots.forEach(snap => {
+        const card = document.createElement('div');
+        card.className = 'snap-item';
+        card.innerHTML = `
+          <div class="text-[10px] font-mono text-slate-300 font-semibold">t = ${snap.t}</div>
+          <div class="grid grid-cols-2 gap-1 w-full">
+            <img src="${snap.urlB}" class="w-full aspect-square" title="Biomass t=${snap.t}" />
+            <img src="${snap.urlC}" class="w-full aspect-square" title="Environment t=${snap.t}" />
+          </div>
+          <div class="text-[9px] font-mono text-slate-500">step ${snap.step}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function recordTelemetry() {
+      let sumB = 0, sumC = 0;
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        sumB += totalB[idx];
+        sumC += nutrient[idx];
+      }
+      historyTelemetry.push({
+        biomass: sumB,
+        nutrient: sumC / dishCellCount
+      });
+      if (historyTelemetry.length > 160) historyTelemetry.shift();
+      drawTelemetryChart();
+    }
+
+    function drawTelemetryChart() {
+      const canvas = document.getElementById('canvasChart');
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(100, Math.round(rect.width * dpr));
+      const h = Math.max(60, Math.round(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      if (historyTelemetry.length < 2) return;
+
+      const len = historyTelemetry.length;
+      let maxBiomass = 1.0;
+      for (let i = 0; i < len; i++) {
+        if (historyTelemetry[i].biomass > maxBiomass) {
+          maxBiomass = historyTelemetry[i].biomass;
+        }
+      }
+
+      ctx.beginPath();
+      ctx.strokeStyle = '#0d9488';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < len; i++) {
+        const px = (i / (len - 1)) * w;
+        const py = h - historyTelemetry[i].nutrient * (h - 8) - 4;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < len; i++) {
+        const px = (i / (len - 1)) * w;
+        const py = h - (historyTelemetry[i].biomass / maxBiomass) * (h - 8) - 4;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // 9. 菌種選擇按鈕列、調色盤與滑桿雙向同步
+    function renderSpeciesSelectorUI() {
+      const bar = document.getElementById('speciesSelectorBar');
+      bar.innerHTML = '';
+      speciesList.forEach((sp, idx) => {
+        const isSelected = idx === selectedSpeciesIdx;
+        const btn = document.createElement('button');
+        btn.className = isSelected
+          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-white border-2 transition flex items-center gap-1.5 shadow'
+          : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition flex items-center gap-1.5';
+        if (isSelected) {
+          btn.style.borderColor = sp.colorHex;
+        }
+        btn.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full" style="background:${sp.colorHex}; box-shadow: 0 0 6px ${sp.colorHex}"></span>
+          <span>${sp.name}</span>
+        `;
+        btn.addEventListener('click', () => {
+          selectedSpeciesIdx = idx;
+          renderSpeciesSelectorUI();
+          syncSlidersFromSelectedSpecies();
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderColorPalettePicker() {
+      const container = document.getElementById('colorPalettePicker');
+      const sp = speciesList[selectedSpeciesIdx];
+      if (!container || !sp) return;
+      container.innerHTML = '';
+
+      COLOR_PALETTE.forEach(item => {
+        const isCurrent = sp.colorHex.toLowerCase() === item.hex.toLowerCase();
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.title = item.name;
+        swatch.className = isCurrent
+          ? 'w-5 h-5 rounded-full ring-2 ring-white scale-110 transition'
+          : 'w-4 h-4 rounded-full opacity-80 hover:opacity-100 hover:scale-110 transition';
+        swatch.style.backgroundColor = item.hex;
+        swatch.addEventListener('click', () => {
+          sp.colorHex = item.hex;
+          sp.colorRgb = [...item.rgb];
+          document.getElementById('editingSpeciesDot').style.backgroundColor = item.hex;
+          renderSpeciesSelectorUI();
+          renderColorPalettePicker();
+          renderAll();
+        });
+        container.appendChild(swatch);
+      });
+    }
+
+    function updateFitnessDisplay() {
+      const sp = speciesList[selectedSpeciesIdx];
+      if (!sp) return;
+      const { fT, fH, fBase } = computeSpeciesGlobalFactors(sp);
+
+      let sumPH = 0.0, sumFPH = 0.0, sumO2 = 0.0, sumFO2 = 0.0;
+      for (let i = 0; i < dishIndices.length; i++) {
+        const idx = dishIndices[i];
+        const ph = localPHField[idx];
+        const o2 = localO2Field[idx];
+        sumPH += ph;
+        sumFPH += computeSpeciesPHFitness(sp, ph);
+        sumO2 += o2;
+        sumFO2 += computeSpeciesO2Fitness(sp, o2);
+      }
+      const meanPH = sumPH / dishCellCount;
+      const meanFPH = sumFPH / dishCellCount;
+      const meanO2 = sumO2 / dishCellCount;
+      const meanFO2 = sumFO2 / dishCellCount;
+      const meanE = fBase * meanFPH * meanFO2;
+
+      document.getElementById('fitT').textContent = fT.toFixed(2);
+      document.getElementById('fitPH').textContent = meanFPH.toFixed(2);
+      document.getElementById('fitO2').textContent = meanFO2.toFixed(2);
+      document.getElementById('fitH').textContent = fH.toFixed(2);
+      document.getElementById('meanLocalPH').textContent = meanPH.toFixed(2);
+      document.getElementById('meanLocalO2').textContent = Math.round(meanO2) + '%';
+
+      const badge = document.getElementById('fitnessBadge');
+      if (badge) {
+        badge.innerHTML = `平均適應度 $\\bar{E}_k = \\mathbf{${meanE.toFixed(2)}}$`;
+        if (window.renderMathInElement) {
+          renderMathInElement(badge, { delimiters: [{left: '$', right: '$', display: false}] });
+        }
+      }
+    }
+
+    function syncSlidersFromSelectedSpecies() {
+      const sp = speciesList[selectedSpeciesIdx];
+      if (!sp) return;
+
+      document.getElementById('paramEnvT').value = globalEnv.envT;
+      document.getElementById('valEnvT').textContent = globalEnv.envT.toFixed(1) + '°C';
+      document.getElementById('paramEnvPH').value = globalEnv.envPH;
+      document.getElementById('valEnvPH').textContent = globalEnv.envPH.toFixed(1);
+      document.getElementById('paramEnvO2').value = globalEnv.envO2;
+      document.getElementById('valEnvO2').textContent = Math.round(globalEnv.envO2) + '%';
+      document.getElementById('paramEnvH').value = globalEnv.envH;
+      document.getElementById('valEnvH').textContent = Math.round(globalEnv.envH) + '%';
+      document.getElementById('paramS').value = globalEnv.s;
+      document.getElementById('valS').textContent = globalEnv.s.toFixed(4);
+      document.getElementById('paramDc').value = globalEnv.Dc;
+      document.getElementById('valDc').textContent = globalEnv.Dc.toFixed(3);
+      document.getElementById('paramColonies').value = globalEnv.num_colonies;
+      document.getElementById('valColonies').textContent = Math.round(globalEnv.num_colonies);
+
+      document.getElementById('inputSpeciesName').value = sp.name;
+      document.getElementById('editingSpeciesDot').style.backgroundColor = sp.colorHex;
+      renderColorPalettePicker();
+
+      document.getElementById('paramOptT').value = sp.optT;
+      document.getElementById('valOptT').textContent = sp.optT.toFixed(1) + '°C';
+      document.getElementById('paramOptPH').value = sp.optPH;
+      document.getElementById('valOptPH').textContent = sp.optPH.toFixed(1);
+      document.getElementById('paramAlphaPH').value = sp.alphaPH;
+      document.getElementById('valAlphaPH').textContent = (sp.alphaPH >= 0 ? '+' : '') + sp.alphaPH.toFixed(3);
+      document.getElementById('paramOptO2').value = sp.optO2;
+      document.getElementById('valOptO2').textContent = Math.round(sp.optO2) + '%';
+      document.getElementById('paramOptH').value = sp.optH;
+      document.getElementById('valOptH').textContent = Math.round(sp.optH) + '%';
+
+      document.getElementById('paramToxinProd').value = sp.toxinProd;
+      document.getElementById('valToxinProd').textContent = sp.toxinProd.toFixed(3);
+      document.getElementById('paramToxinSens').value = sp.toxinSens;
+      document.getElementById('valToxinSens').textContent = sp.toxinSens.toFixed(3);
+
+      document.getElementById('paramMu').value = sp.mu_max;
+      document.getElementById('valMu').textContent = sp.mu_max.toFixed(3);
+      document.getElementById('paramKc').value = sp.Kc;
+      document.getElementById('valKc').textContent = sp.Kc.toFixed(3);
+      document.getElementById('paramQ').value = sp.q;
+      document.getElementById('valQ').textContent = sp.q.toFixed(2);
+      document.getElementById('paramSigma').value = sp.sigma_eta;
+      document.getElementById('valSigma').textContent = sp.sigma_eta.toFixed(2);
+
+      document.getElementById('paramDb').value = sp.Db;
+      document.getElementById('valDb').textContent = sp.Db.toFixed(3);
+      document.getElementById('paramChi').value = sp.chi;
+      document.getElementById('valChi').textContent = sp.chi.toFixed(2);
+      document.getElementById('paramChM').value = sp.M_ch;
+      document.getElementById('valChM').textContent = sp.M_ch.toFixed(3);
+      document.getElementById('paramChKappa').value = sp.kappa_ch;
+      document.getElementById('valChKappa').textContent = sp.kappa_ch.toFixed(2);
+
+      updateFitnessDisplay();
+    }
+
+    function bindGlobalSlider(id, key, valId, decimals, suffix = '') {
+      const el = document.getElementById(id);
+      const label = document.getElementById(valId);
+      el.addEventListener('input', () => {
+        const v = parseFloat(el.value);
+        globalEnv[key] = v;
+        label.textContent = (decimals === 0 ? Math.round(v) : v.toFixed(decimals)) + suffix;
+        if (key === 'envPH') localPHField.fill(v);
+        else if (key === 'envO2') localO2Field.fill(v);
+        updateFitnessDisplay();
+      });
+    }
+
+    function bindSpeciesSlider(id, key, valId, decimals, suffix = '', showPlusSign = false) {
+      const el = document.getElementById(id);
+      const label = document.getElementById(valId);
+      el.addEventListener('input', () => {
+        const sp = speciesList[selectedSpeciesIdx];
+        if (!sp) return;
+        const v = parseFloat(el.value);
+        sp[key] = v;
+        const prefix = (showPlusSign && v > 0) ? '+' : '';
+        label.textContent = prefix + (decimals === 0 ? Math.round(v) : v.toFixed(decimals)) + suffix;
+        updateFitnessDisplay();
+      });
+    }
+
+    bindGlobalSlider('paramEnvT', 'envT', 'valEnvT', 1, '°C');
+    bindGlobalSlider('paramEnvPH', 'envPH', 'valEnvPH', 1);
+    bindGlobalSlider('paramEnvO2', 'envO2', 'valEnvO2', 0, '%');
+    bindGlobalSlider('paramEnvH', 'envH', 'valEnvH', 0, '%');
+    bindGlobalSlider('paramS', 's', 'valS', 4);
+    bindGlobalSlider('paramDc', 'Dc', 'valDc', 3);
+    bindGlobalSlider('paramColonies', 'num_colonies', 'valColonies', 0);
+
+    bindSpeciesSlider('paramOptT', 'optT', 'valOptT', 1, '°C');
+    bindSpeciesSlider('paramOptPH', 'optPH', 'valOptPH', 1);
+    bindSpeciesSlider('paramAlphaPH', 'alphaPH', 'valAlphaPH', 3, '', true);
+    bindSpeciesSlider('paramOptO2', 'optO2', 'valOptO2', 0, '%');
+    bindSpeciesSlider('paramOptH', 'optH', 'valOptH', 0, '%');
+    bindSpeciesSlider('paramToxinProd', 'toxinProd', 'valToxinProd', 3);
+    bindSpeciesSlider('paramToxinSens', 'toxinSens', 'valToxinSens', 3);
+    bindSpeciesSlider('paramMu', 'mu_max', 'valMu', 3);
+    bindSpeciesSlider('paramKc', 'Kc', 'valKc', 3);
+    bindSpeciesSlider('paramQ', 'q', 'valQ', 2);
+    bindSpeciesSlider('paramSigma', 'sigma_eta', 'valSigma', 2);
+    bindSpeciesSlider('paramDb', 'Db', 'valDb', 3);
+    bindSpeciesSlider('paramChi', 'chi', 'valChi', 2);
+    bindSpeciesSlider('paramChM', 'M_ch', 'valChM', 3);
+    bindSpeciesSlider('paramChKappa', 'kappa_ch', 'valChKappa', 2);
+
+    document.getElementById('inputSpeciesName').addEventListener('input', (e) => {
+      const sp = speciesList[selectedSpeciesIdx];
+      if (!sp) return;
+      sp.name = e.target.value || '未命名菌種';
+      sp.shortName = sp.name.split(' ')[0];
+      renderSpeciesSelectorUI();
+      renderAll();
+    });
+
+    document.getElementById('btnAddSpecies').addEventListener('click', () => {
+      if (speciesList.length >= MAX_SPECIES) return;
+      const nextIdx = speciesList.length;
+      const paletteItem = COLOR_PALETTE[nextIdx % COLOR_PALETTE.length];
+      const newSp = createSpeciesFromTemplate({
+        id: 'custom_' + Date.now(),
+        name: `自訂菌株 #${nextIdx + 1}`,
+        shortName: `自訂#${nextIdx + 1}`,
+        colorHex: paletteItem.hex,
+        colorRgb: [...paletteItem.rgb],
+        optT: 37.0, optPH: 7.0, alphaPH: -0.005,
+        optO2: 21.0, qO2: 0.75, optH: 80.0,
+        toxinProd: 0.000, toxinSens: 0.015,
+        mu_max: 0.042, Kc: 0.200, q: 2.50, sigma_eta: 0.48,
+        Db: 0.080, chi: 0.10, M_ch: 0.065, kappa_ch: 0.65
+      });
+      speciesList.push(newSp);
+      selectedSpeciesIdx = speciesList.length - 1;
+      renderSpeciesSelectorUI();
+      syncSlidersFromSelectedSpecies();
+      renderAll();
+    });
+
+    document.getElementById('btnDeleteSpecies').addEventListener('click', () => {
+      if (speciesList.length <= 1) return;
+      speciesList.splice(selectedSpeciesIdx, 1);
+      selectedSpeciesIdx = Math.max(0, selectedSpeciesIdx - 1);
+      recomputeTotalBiomass();
+      renderSpeciesSelectorUI();
+      syncSlidersFromSelectedSpecies();
+      renderAll();
+    });
+
+    document.getElementById('btnResetParams').addEventListener('click', () => {
+      const sp = speciesList[selectedSpeciesIdx];
+      if (!sp) return;
+      const tpl = DEFAULT_SPECIES_TEMPLATES.find(t => t.id === sp.id) || DEFAULT_SPECIES_TEMPLATES[0];
+      const keepCurr = sp.curr;
+      const keepNext = sp.next;
+      Object.assign(sp, {
+        ...tpl,
+        colorRgb: [...tpl.colorRgb],
+        curr: keepCurr,
+        next: keepNext
+      });
+      renderSpeciesSelectorUI();
+      syncSlidersFromSelectedSpecies();
+      renderAll();
+    });
+
+    document.getElementById('btnPlayPause').addEventListener('click', () => {
+      isRunning = !isRunning;
+      document.getElementById('iconPlay').classList.toggle('hidden', isRunning);
+      document.getElementById('iconPause').classList.toggle('hidden', !isRunning);
+      document.getElementById('textPlayPause').textContent = isRunning ? '暫停模擬' : '開始模擬';
+    });
+
+    document.getElementById('btnStep').addEventListener('click', () => {
+      for (let i = 0; i < 10; i++) stepSimulation();
+      updateFitnessDisplay();
+      renderAll();
+    });
+
+    document.getElementById('btnScatterDots').addEventListener('click', seedSelectedSpeciesDots);
+    document.getElementById('btnScatterStreaks').addEventListener('click', scatterSelectedSpeciesStreaks);
+    document.getElementById('btnSeedAllFive').addEventListener('click', seedAllSpeciesMix);
+    document.getElementById('btnClear').addEventListener('click', clearDish);
+
+    document.getElementById('btnCaptureSnapshot').addEventListener('click', () => {
+      captureSnapshot();
+      renderSnapshotsStrip();
+    });
+
+    document.getElementById('selectSpeed').addEventListener('change', (e) => {
+      stepsPerFrame = parseInt(e.target.value, 10);
+    });
+
+    document.getElementById('modeInferno').addEventListener('click', () => {
+      renderMode = 'inferno';
+      document.getElementById('modeInferno').className = 'seg-btn active';
+      document.getElementById('modeStrains').className = 'seg-btn';
+      document.getElementById('legendStrainsBar').classList.add('hidden');
+      document.getElementById('legendInfernoBar').classList.remove('hidden');
+      document.getElementById('legendInfernoBar').classList.add('flex');
+      renderAll();
+    });
+
+    document.getElementById('modeStrains').addEventListener('click', () => {
+      renderMode = 'strains';
+      document.getElementById('modeStrains').className = 'seg-btn active';
+      document.getElementById('modeInferno').className = 'seg-btn';
+      document.getElementById('legendInfernoBar').classList.add('hidden');
+      document.getElementById('legendInfernoBar').classList.remove('flex');
+      document.getElementById('legendStrainsBar').classList.remove('hidden');
+      renderAll();
+    });
+
+    function setRightEnvView(view) {
+      rightEnvView = view;
+      document.querySelectorAll('.env-view-btn').forEach(btn => {
+        btn.className = 'env-view-btn seg-btn';
+      });
+      document.getElementById('legendNutrient').classList.add('hidden');
+      document.getElementById('legendPH').classList.add('hidden');
+      document.getElementById('legendO2').classList.add('hidden');
+      document.getElementById('legendToxin').classList.add('hidden');
+
+      const titleEl = document.getElementById('rightDishTitle');
+      const dotEl = document.getElementById('rightDishDot');
+
+      if (view === 'nutrient') {
+        document.getElementById('envViewNutrient').className = 'env-view-btn seg-btn active';
+        document.getElementById('legendNutrient').classList.remove('hidden');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-teal-400 shadow-[0_0_8px_#2dd4bf]';
+        titleEl.innerHTML = '營養鹽濃度 <span class="font-mono text-xs text-slate-400">c(x,y,t)</span>';
+      } else if (view === 'ph') {
+        document.getElementById('envViewPH').className = 'env-view-btn seg-btn active';
+        document.getElementById('legendPH').classList.remove('hidden');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        titleEl.innerHTML = '局部酸鹼度 <span class="font-mono text-xs text-slate-400">pH(x,y,t)</span>';
+      } else if (view === 'o2') {
+        document.getElementById('envViewO2').className = 'env-view-btn seg-btn active';
+        document.getElementById('legendO2').classList.remove('hidden');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]';
+        titleEl.innerHTML = '局部含氧量 <span class="font-mono text-xs text-slate-400">O₂(x,y,t)</span>';
+      } else {
+        document.getElementById('envViewToxin').className = 'env-view-btn seg-btn active';
+        document.getElementById('legendToxin').classList.remove('hidden');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-purple-400 shadow-[0_0_8px_#c084fc]';
+        titleEl.innerHTML = '抗菌毒素場 <span class="font-mono text-xs text-slate-400">T(x,y,t)</span>';
+      }
+      renderAll();
+    }
+
+    document.getElementById('envViewNutrient').addEventListener('click', () => setRightEnvView('nutrient'));
+    document.getElementById('envViewPH').addEventListener('click', () => setRightEnvView('ph'));
+    document.getElementById('envViewO2').addEventListener('click', () => setRightEnvView('o2'));
+    document.getElementById('envViewToxin').addEventListener('click', () => setRightEnvView('toxin'));
+
+    const getGridCoordsFromEvent = DishGrid.gridCoordsFromEvent;
+
+    let isPointerDown = false;
+    let lastStrokeX = 0;
+    let lastStrokeY = 0;
+
+    [canvasBiomass, canvasNutrient].forEach(canvas => {
+      canvas.addEventListener('pointerdown', (e) => {
+        const { cx, cy } = getGridCoordsFromEvent(canvas, e.clientX, e.clientY);
+        if (cx * cx + cy * cy <= R * R) {
+          isPointerDown = true;
+          lastStrokeX = cx;
+          lastStrokeY = cy;
+          stampToSpecies(selectedSpeciesIdx, cx, cy, brushSigma, 0.24);
+          recomputeTotalBiomass();
+          renderAll();
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const { gx, gy, cx, cy } = getGridCoordsFromEvent(canvas, e.clientX, e.clientY);
+        if (gx >= 0 && gx < N && gy >= 0 && gy < N) {
+          const idx = gy * N + gx;
+          if (mask[idx]) {
+            document.getElementById('probeReadout').textContent =
+              `(${cx}, ${cy}) · b = ${totalB[idx].toFixed(3)} · c = ${nutrient[idx].toFixed(3)} · pH = ${localPHField[idx].toFixed(2)} · O₂ = ${localO2Field[idx].toFixed(1)}% · T = ${toxinField[idx].toFixed(3)}`;
+            if (isPointerDown) {
+              drawSpeciesStroke(selectedSpeciesIdx, lastStrokeX, lastStrokeY, cx, cy, brushSigma, 0.22);
+              lastStrokeX = cx;
+              lastStrokeY = cy;
+              renderAll();
+            }
+          } else {
+            document.getElementById('probeReadout').textContent = '游標探針：培養皿邊界外 (No-Flux Wall)';
+          }
+        }
+      });
+    });
+
+    window.addEventListener('pointerup', () => { isPointerDown = false; });
+    window.addEventListener('resize', resizeCanvases);
+
+    // 10. 主動畫迴圈與 FPS 計數
+    let lastFpsTime = performance.now();
+    let frameCounter = 0;
+
+    function animateLoop(now) {
+      if (isRunning) {
+        for (let s = 0; s < stepsPerFrame; s++) {
+          stepSimulation();
+        }
+        updateFitnessDisplay();
+        renderAll();
+      }
+
+      frameCounter++;
+      if (now - lastFpsTime >= 500) {
+        const fps = Math.round((frameCounter * 1000) / (now - lastFpsTime));
+        document.getElementById('statFps').textContent = fps;
+        frameCounter = 0;
+        lastFpsTime = now;
+      }
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    window.onload = function () {
+      initDefaultSpecies();
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+      clearDish();
+      resizeCanvases();
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>

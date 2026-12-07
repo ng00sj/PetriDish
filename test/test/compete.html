@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>微生物競爭｜大腸桿菌 × 乳酸桿菌</title>
+  <link rel="stylesheet" href="shared/app.css">
+  <style>
+    /* 本頁專屬：折線圖畫布高度；其餘樣式在 shared/app.css */
+    .chartbox canvas { width: 100%; height: 250px; display: block; }
+    .chartbox h2 { font-size: 14px; margin: 0 0 8px; }
+    @media (max-width: 780px) { .chartbox canvas { height: 220px; } }
+  </style>
+
+  <!-- 共用的 160×160 圓形培養皿網格 -->
+  <script src="shared/dish-grid.js"></script>
+</head>
+<body>
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-title"><span>大腸桿菌 × 乳酸桿菌</span><span class="brand-tag">簡化競爭生長模型</span></div>
+      <div class="brand-sub">調整兩菌生長與競爭能力，觀察族群如何隨時間改變。</div>
+    </div>
+    <div class="header-metrics">
+      <span class="metric-pill">t = <strong id="headTime">0.0</strong></span>
+    </div>
+  </div>
+</header>
+<main class="app-grid">
+  <section class="main-stage">
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><small>模擬時間</small><strong id="time" class="c-green">0.0</strong></div>
+        <div class="stat"><small>大腸桿菌相對量</small><strong id="nowE" class="c-blue">35</strong></div>
+        <div class="stat"><small>乳酸桿菌相對量</small><strong id="nowL" class="c-rose">25</strong></div>
+        <div class="stat"><small>目前 pH（估算）</small><strong id="nowPH" class="c-green">7.0</strong></div>
+        <div class="stat"><small>剩餘營養</small><strong id="nowNutrient" class="c-green">100%</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="dishes-grid cols-3">
+        <div>
+          <div class="dish-title" style="justify-content:center;margin-bottom:8px">菌落網格分布</div>
+          <div class="dish"><canvas id="dish" width="400" height="400"></canvas></div>
+          <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>大腸桿菌</span><span><i class="dot" style="background:var(--rose)"></i>乳酸桿菌</span></div>
+        </div>
+        <div>
+          <div class="dish-title" style="justify-content:center;margin-bottom:8px">營養基質分布（紅外線示意）</div>
+          <div class="dish"><canvas id="nutrientDish" width="400" height="400"></canvas></div>
+          <div class="colorbar"><div class="colorbar-bar" style="background:linear-gradient(90deg,#1a41dc,#00b8e6,#46d77d,#ffe434)"></div>
+          <div class="colorbar-labels"><span>低（藍）</span><span>營養濃度</span><span>高（黃）</span></div></div>
+        </div>
+        <div>
+          <div class="dish-title" style="justify-content:center;margin-bottom:8px">pH 值分布</div>
+          <div class="dish"><canvas id="phDish" width="400" height="400"></canvas></div>
+          <div class="colorbar"><div class="colorbar-bar" style="background:linear-gradient(90deg,#1a41dc,#00b8e6,#46d77d,#ffe434)"></div>
+          <div class="colorbar-labels"><span>較酸（藍）</span><span>pH</span><span>較中性（黃）</span></div></div>
+        </div>
+      </div>
+      <p class="card-sub" style="text-align:center;margin-top:8px">營養總量會緩慢補充；菌落消耗營養並改變局部 pH。</p>
+      <div class="visuals">
+        <div class="chartbox">
+          <h2>菌量變化</h2>
+          <canvas id="chart"></canvas>
+          <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>大腸桿菌</span><span><i class="dot" style="background:var(--rose)"></i>乳酸桿菌</span></div>
+          <h2 style="margin-top:20px">pH 值對時間</h2>
+          <canvas id="phChart"></canvas>
+          <div class="legend"><span><i class="dot" style="background:var(--green)"></i>估算 pH</span></div>
+        </div>
+      </div>
+      <p id="status" class="readout">調整條件後按「開始」，觀察菌落、營養分布與 pH 如何變化。</p>
+      <div class="model">依參考公式作簡化網格近似：生長率採 Monod 項 μ(c)=μmax·c/(Kc+c)，並乘上溫度、pH、氧氣及濕度適應度；營養在各網格中緩慢補充、擴散並被菌落消耗；乳酸桿菌產生的酸會擴散、衰減並形成局部 pH，抑制大腸桿菌。計算域與其他模擬器相同：160×160 格的圓形培養皿，培養皿外的格子不參與計算；細菌格子的深淺代表菌量，同一格可同時有兩菌，依各自菌量比例混合代表色。生長加入依時間步長縮放的隨機擾動。營養不足時菌量會衰減；初始接種點位於 X 軸圓心左右各半徑處。菌落擴散以簡化方式呈現，未完整求解 Cahn–Hilliard 偏微分方程。兩菌合計菌量上限為 1000，接近上限時生長會逐漸放慢。營養與 pH 網格皆由藍（低）至黃（高）；本模型供教學示意，不代表實驗測量。</div>
+    </div>
+  </section>
+  <aside class="sidebar">
+   <div class="card">
+    <div class="card-header"><div class="card-title">調整實驗條件</div></div>
+    <div class="controls">
+      <h3 class="group-title">菌種與競爭參數</h3>
+      <div class="control">
+        <div class="row"><label for="muE">大腸桿菌生長率</label><span class="val" id="muEval"></span></div>
+        <div class="hint">數值越大，資源充足時增長越快</div>
+        <input id="muE" type="range" min="0.2" max="1.5" step="0.05" value="0.85">
+      </div>
+      <div class="control">
+        <div class="row"><label for="muL">乳酸桿菌生長率</label><span class="val" id="muLval"></span></div>
+        <div class="hint">乳酸桿菌的酸性環境優勢會在下方另行設定</div>
+        <input id="muL" type="range" min="0.2" max="1.5" step="0.05" value="0.72">
+      </div>
+      <div class="control">
+        <div class="row"><label for="alpha">乳酸桿菌對大腸桿菌的抑制</label><span class="val" id="alphaval"></span></div>
+        <div class="hint">數值越大，大腸桿菌受競爭影響越強</div>
+        <input id="alpha" type="range" min="0" max="2" step="0.05" value="1.5">
+      </div>
+      <div class="control">
+        <div class="row"><label for="acid">酸性抑制強度</label><span class="val" id="acidval"></span></div>
+        <div class="hint">模擬乳酸累積對大腸桿菌的額外抑制</div>
+        <input id="acid" type="range" min="0" max="2" step="0.05" value="1.2">
+      </div>
+      <h3 class="group-title">環境參數</h3>
+      <div class="environment"><button type="button" id="envToggle" class="env-toggle" aria-expanded="true"><span>環境參數</span><span id="envArrow">▾</span></button>
+        <div id="envControls" class="controls env-controls">
+          <div class="control">
+            <div class="row"><label for="temp">培養溫度</label><span class="val" id="tempval"></span></div>
+            <div class="hint">溫度偏離適合範圍時，兩菌生長都會變慢</div>
+            <input id="temp" type="range" min="10" max="45" step="1" value="37">
+          </div>
+          <div class="control">
+            <div class="row"><label for="humidity">環境濕度</label><span class="val" id="humidityval"></span></div>
+            <div class="hint">作為培養皿水分條件的簡化影響因子</div>
+            <input id="humidity" type="range" min="30" max="100" step="1" value="70">
+          </div>
+          <div class="control">
+            <div class="row"><label for="oxygen">氧氣供應</label><span class="val" id="oxygenval"></span></div>
+            <div class="hint">調整培養皿可用氧氣，氧氣也會在模擬中被消耗與補充</div>
+            <input id="oxygen" type="range" min="0" max="100" step="1" value="75">
+          </div>
+          <div class="control">
+            <div class="row"><label for="nutrient">初始營養濃度</label><span class="val" id="nutrientval"></span></div>
+            <div class="hint">開始後會緩慢補充，並在網格中擴散</div>
+            <input id="nutrient" type="range" min="10" max="100" step="5" value="55">
+          </div>
+        </div>
+      </div>
+      <h3 class="group-title">初始菌量</h3>
+      <div class="control">
+        <div class="row"><label for="startE">大腸桿菌初始量</label><span class="val" id="startEval"></span></div>
+        <input id="startE" type="range" min="5" max="80" step="1" value="35">
+      </div>
+      <div class="control">
+        <div class="row"><label for="startL">乳酸桿菌初始量</label><span class="val" id="startLval"></span></div>
+        <input id="startL" type="range" min="5" max="80" step="1" value="25">
+      </div>
+      <div class="control">
+        <div class="row"><label for="speed">模擬速度</label><select id="speed" class="select-box"><option value="0.25" selected>慢</option><option value="0.5">中</option><option value="1">快</option></select></div>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:14px"><button id="toggle" class="btn btn-primary">▶ 開始</button><button id="reset" class="btn">↺ 重設</button><button id="scenario" class="btn wide">🧪 套用「乳酸桿菌優勢」情境</button></div>
+     </div>
+  </aside>
+</main>
+<div class="footer">微生物互動會受菌株、培養基、溫度及氧氣等條件影響；此頁僅呈現簡化趨勢。</div>
+
+  <script>
+    (() => {
+      // ===== DOM 元素與畫布 =====
+      // 所有滑桿的 id；對應的數值顯示元素 id 為「id + 'val'」
+      const ids = ['muE', 'muL', 'alpha', 'acid', 'temp', 'humidity', 'oxygen', 'nutrient', 'startE', 'startL'];
+      const els = Object.fromEntries(ids.map(x => [x, document.getElementById(x)]));
+      const canvas = document.getElementById('chart');
+      const ctx = canvas.getContext('2d');
+      const phCanvas = document.getElementById('phChart');
+      const phCtx = phCanvas.getContext('2d');
+      const dish = document.getElementById('dish');
+      const dctx = dish.getContext('2d');
+      const nutCanvas = document.getElementById('nutrientDish');
+      const nctx = nutCanvas.getContext('2d');
+      const phDish = document.getElementById('phDish');
+      const phDishCtx = phDish.getContext('2d');
+
+      // ===== 計算域：與其他四個模擬器共用的 160×160 圓形培養皿（見 shared/dish-grid.js）=====
+      const { N, SIZE, R, HALF, mask, dishIndices, edgeA, edgeB, edgeWeight, numEdges, LAPLACIAN_MAX_EIGEN } = DishGrid;
+
+      // 舊版是 48×48 格、培養皿半徑約 23.76 格。改成 160 格後，一個舊格 = S 個新格，
+      // 所有「每格」的參數都依此換算，讓模型的整體行為（擴散距離、族群量刻度）維持不變。
+      const OLD_DISH_RADIUS = 23.76;
+      const S = R / OLD_DISH_RADIUS;          // 每個舊格對應的新格數 ≈ 2.95
+      const CELL_AREA = 1 / (S * S);          // 一個新格相當於幾個舊格；族群量 = 各格生物量總和 × CELL_AREA
+      const D_BIO = .18 * S * S;              // 兩菌的擴散係數（每新格單位）
+      const D_NUT = .12 * S * S;              // 營養擴散係數
+      const D_ACID = 1.3 * S * S;             // 酸擴散係數
+      const D_MAX = Math.max(D_BIO, D_NUT, D_ACID);
+      const OPP_HALF_WIDTH = 4;               // 「鄰近異種菌密度」的平均範圍（半寬，格），約等於原本的 3×3 舊格
+      const K_TOTAL = 1000;                   // 兩菌族群量總上限
+
+      // ===== 模擬狀態 =====
+      // e：大腸桿菌族群量；l：乳酸桿菌族群量；t：模擬時間
+      let e;
+      let l;
+      let t = 0;
+      let running = false;
+      let history = [];
+      let raf = 0;
+      // seed：自製亂數的種子（固定種子 → 每次重設結果可重現）
+      let seed = 314159;
+      // 以下各 Float32Array 都是 N × N 的場（field），只有培養皿內的格子有值
+      // nutrients：營養；bioE / bioL：兩菌的生物量（每格 0–1）；phField：pH；acidField：酸
+      const newField = () => new Float32Array(SIZE);
+      const nutrients = newField();
+      const bioE = newField();
+      const bioL = newField();
+      const phField = newField();
+      const acidField = newField();
+      let oxygenField = 75;
+      let initialNutrientTotal = 0;
+
+      // 步進用的暫存緩衝（避免每一步都配置新陣列）
+      const nextE = newField();
+      const nextL = newField();
+      const nextC = newField();
+      const nextA = newField();
+      const lapE = newField();
+      const lapL = newField();
+      const lapC = newField();
+      const lapA = newField();
+      const oppE = newField();               // 大腸桿菌在鄰近範圍的平均密度
+      const oppL = newField();               // 乳酸桿菌在鄰近範圍的平均密度
+      const blurTmp = newField();
+      const blurCount = newField();          // 平均範圍內落在培養皿內的格數（用來避開圓外的 0）
+
+      // ===== 亂數、初始化 =====
+      // 線性同餘亂數產生器，回傳 [0, 1)
+      function rand() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+      // 在培養皿上以高斯形狀撒入初始生物量。
+      // centerOldX：圓心在「舊 48 格座標」的 x（12 = 左、36 = 右，圓心為 24）；amount：初始族群量
+      function seedBiomass(field, amount, centerOldX) {
+        const cxCell = HALF + (centerOldX - 24) * S;
+        const cyCell = HALF;
+        const radius = 6 * S;
+        const sigma = 3.5 * S;
+        const cells = [];
+        const weights = [];
+        let sum = 0;
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          const dx = (i % N) - cxCell;
+          const dy = ((i / N) | 0) - cyCell;
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= radius * radius) {
+            const w = Math.exp(-d2 / (2 * sigma * sigma));
+            cells.push(i);
+            weights.push(w);
+            sum += w;
+          }
+        }
+        for (let m = 0; m < cells.length; m++)
+          field[cells[m]] = Math.min(1, (amount / CELL_AREA) * weights[m] / sum);
+      }
+
+      // ===== 營養場 =====
+      // 以正弦波加三個高斯峰建立不均勻的初始營養分布（位置與寬度以舊 48 格座標描述）
+      function initNutrients() {
+        const amount = val('nutrient') / 100;
+        nutrients.fill(0);
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          const x = 24 + ((i % N) - HALF) / S;
+          const y = 24 + (((i / N) | 0) - HALF) / S;
+          let v = .68 + .12 * Math.sin(x * .17) * Math.cos(y * .21);
+          for (const [cx, cy, amp, spread] of [[12, 13, .3, 7], [35, 16, .22, 9], [25, 36, .28, 8]])
+            v += amp * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * spread * spread));
+          nutrients[i] = Math.min(1, Math.max(.18, v)) * amount;
+        }
+        initialNutrientTotal = nutrients.reduce((sum, v) => sum + v, 0);
+      }
+
+      // ===== 擴散與局部平均 =====
+      // 8 鄰居有限體積 Laplacian（水平/垂直權重 2/3、對角線 1/6），圓外零通量；結果寫入 out
+      function laplacian(src, out) {
+        out.fill(0);
+        for (let k = 0; k < numEdges; k++) {
+          const a = edgeA[k];
+          const b = edgeB[k];
+          const flux = (src[b] - src[a]) * edgeWeight[k];
+          out[a] += flux;
+          out[b] -= flux;
+        }
+      }
+      // 方形窗口（半寬 OPP_HALF_WIDTH）的未正規化總和：先橫向、再縱向
+      function boxSum(src, out) {
+        const h = OPP_HALF_WIDTH;
+        for (let y = 0; y < N; y++) {
+          for (let x = 0; x < N; x++) {
+            let sum = 0;
+            for (let xx = Math.max(0, x - h); xx <= Math.min(N - 1, x + h); xx++)
+              sum += src[y * N + xx];
+            blurTmp[y * N + x] = sum;
+          }
+        }
+        for (let y = 0; y < N; y++) {
+          for (let x = 0; x < N; x++) {
+            let sum = 0;
+            for (let yy = Math.max(0, y - h); yy <= Math.min(N - 1, y + h); yy++)
+              sum += blurTmp[yy * N + x];
+            out[y * N + x] = sum;
+          }
+        }
+      }
+      // 局部平均：窗口內總和 ÷ 窗口內培養皿格數，只寫入培養皿內的格子
+      function localMean(src, out) {
+        boxSum(src, out);
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          out[i] /= blurCount[i];
+        }
+      }
+      boxSum(mask, blurCount);
+
+      // ===== 工具函式 =====
+      // 讀取滑桿目前的數值
+      const val = (id) => +els[id].value;
+      // 全網格的 pH：以生物量為權重的加權平均（沒有菌時用培養皿內的單純平均）
+      const pH = () => {
+        let sum = 0;
+        let weight = 0;
+        let plain = 0;
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          const w = bioE[i] + bioL[i];
+          sum += phField[i] * w;
+          weight += w;
+          plain += phField[i];
+        }
+        return weight ? sum / weight : plain / dishIndices.length;
+      };
+      // 把滑桿數值（含單位）顯示到旁邊的標籤
+      function sync() {
+        for (const id of ids)
+          document.getElementById(id + 'val').textContent = ['startE', 'startL', 'humidity', 'oxygen', 'nutrient'].includes(id) ? Math.round(val(id)) + '%' : id === 'temp' ? val(id) + ' °C' : val(id).toFixed(2);
+      }
+
+      // ===== 重設、更新畫面與模擬步進 =====
+      function reset() {
+        running = false;
+        cancelAnimationFrame(raf);
+        document.getElementById('toggle').textContent = '▶ 開始';
+        e = val('startE');
+        l = val('startL');
+        t = 0;
+        seed = 314159;
+        oxygenField = val('oxygen');
+        bioE.fill(0);
+        bioL.fill(0);
+        phField.fill(7);
+        acidField.fill(0);
+        seedBiomass(bioE, e, 12);
+        seedBiomass(bioL, l, 36);
+        initNutrients();
+        history = [[e, l, pH()]];
+        update();
+      }
+      // 更新統計數字、圖表與三張培養皿圖
+      function update() {
+        document.getElementById('time').textContent = t.toFixed(1);
+        document.getElementById('headTime').textContent = t.toFixed(1);
+        document.getElementById('nowE').textContent = Math.round(e);
+        document.getElementById('nowL').textContent = Math.round(l);
+        document.getElementById('nowPH').textContent = pH().toFixed(2);
+        document.getElementById('nowNutrient').textContent = Math.min(100, Math.round(100 * nutrients.reduce((sum, v) => sum + v, 0) / Math.max(1, initialNutrientTotal))) + '%';
+        let s = document.getElementById('status');
+        if (Math.max(e, l) < 2)
+          s.textContent = '兩菌族群都已大幅下降。可重設並調整環境條件。';
+        else if (e > l * 1.3)
+          s.textContent = '目前大腸桿菌相對占優勢。溫度、濕度與初始比例都會影響競爭結果。';
+        else if (l > e * 1.3)
+          s.textContent = '目前乳酸桿菌相對占優勢；乳酸累積也使估算 pH 逐步下降。';
+        else
+          s.textContent = '兩菌目前都在培養皿中生長，競爭結果尚未明顯分出。';
+        drawChart(canvas, ctx, 1);
+        drawChart(phCanvas, phCtx, 2);
+        drawDish();
+        drawNutrients();
+        drawPH();
+      }
+      // 模擬步進（每個影格一次）：含溫度、濕度、氧氣、pH、營養與兩菌競爭
+      // 格子變細後，擴散項的穩定步長變小，所以一個影格會切成數個小步（nSub）來算
+      function stepGrid() {
+        const dtFrame = .035 * +document.getElementById('speed').value;
+        const nSub = Math.max(1, Math.ceil(dtFrame * D_MAX * LAPLACIAN_MAX_EIGEN));
+        const dt = dtFrame / nSub;
+        const temp = val('temp');
+        const o2 = oxygenField / 100;
+        const params = {
+          muE: val('muE'),
+          muL: val('muL'),
+          alpha: val('alpha'),
+          acid: val('acid'),
+          fTE: Math.exp(-Math.pow((temp - 37) / 12, 2)),
+          fTL: Math.exp(-Math.pow((temp - 35) / 13, 2)),
+          fO2E: .55 + .45 * o2,
+          fO2L: .7 + .3 * o2,
+          fH: .45 + .55 * (val('humidity') / 100)
+        };
+        for (let sub = 0; sub < nSub; sub++)
+          stepOnce(dt, params);
+
+        e = 0;
+        l = 0;
+        for (let k = 0; k < dishIndices.length; k++) {
+          e += bioE[dishIndices[k]];
+          l += bioL[dishIndices[k]];
+        }
+        e *= CELL_AREA;
+        l *= CELL_AREA;
+        const total = e + l;
+        if (total > K_TOTAL) {
+          const scale = K_TOTAL / total;
+          for (let k = 0; k < dishIndices.length; k++) {
+            bioE[dishIndices[k]] *= scale;
+            bioL[dishIndices[k]] *= scale;
+          }
+          e *= scale;
+          l *= scale;
+        }
+        oxygenField = Math.max(0, Math.min(100, oxygenField + dtFrame * (.12 * (val('oxygen') - oxygenField) - .015 * (e + l))));
+        t += dtFrame;
+        if (Math.round(t * 10) % 2 === 0)
+          history.push([e, l, pH()]);
+        if (history.length > 500)
+          history.shift();
+      }
+      // 單一小步：先算各場的 Laplacian 與局部平均，再逐格更新生物量、營養、酸與 pH
+      function stepOnce(dt, p) {
+        const clamp01 = (v) => Math.max(0, Math.min(1, v));
+        const sqrtDt = Math.sqrt(dt);
+        laplacian(bioE, lapE);
+        laplacian(bioL, lapL);
+        laplacian(nutrients, lapC);
+        laplacian(acidField, lapA);
+        localMean(bioE, oppE);
+        localMean(bioL, oppL);
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          const be = bioE[i];
+          const bl = bioL[i];
+          const c = nutrients[i];
+          const ac = acidField[i];
+          const ph = Math.max(4.3, 7 - 2.7 * ac);
+          const mon = c / (.18 + c);                       // Monod 營養項
+          const fPHE = Math.exp(-Math.pow((ph - 6.8) / .9, 2));
+          const fPHL = Math.exp(-Math.pow((ph - 5.8) / 2.2, 2));
+          const noiseE = 1 + .85 * (rand() * 2 - 1) * sqrtDt;
+          const noiseL = 1 + .85 * (rand() * 2 - 1) * sqrtDt;
+          const gE = p.muE * mon * p.fTE * fPHE * p.fO2E * p.fH * be * Math.max(0, 1 - be) * noiseE
+            - .2 * (1 - mon) * be - .8 * (1 - fPHE) * be - p.alpha * oppL[i] * be;
+          const gL = p.muL * mon * p.fTL * fPHL * p.fO2L * p.fH * bl * Math.max(0, 1 - bl) * noiseL
+            - .16 * (1 - mon) * bl - .75 * oppE[i] * bl;
+          const ne = clamp01(be + dt * (gE + D_BIO * lapE[i]));
+          const nl = clamp01(bl + dt * (gL + D_BIO * lapL[i]));
+          nextE[i] = ne;
+          nextL[i] = nl;
+          nextC[i] = clamp01(c + dt * (D_NUT * lapC[i] + .018 * (1 - c) - 2.5 * mon * (ne + nl)));
+          nextA[i] = clamp01(ac + dt * (D_ACID * lapA[i] + .32 * p.acid * mon * bl - .012 * ac));
+        }
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          bioE[i] = nextE[i];
+          bioL[i] = nextL[i];
+          nutrients[i] = nextC[i];
+          acidField[i] = nextA[i];
+          phField[i] = Math.max(4.3, 7 - 2.7 * nextA[i]);
+        }
+      }
+      // 動畫迴圈：執行中就每個影格步進一次並更新畫面
+      function loop() {
+        if (!running)
+          return;
+        stepGrid();
+        update();
+        raf = requestAnimationFrame(loop);
+      }
+
+      // ===== 繪圖 =====
+      // 折線圖（族群量或 pH 隨時間變化）
+      function drawChart(c, g, mode) {
+        let r = c.getBoundingClientRect();
+        let dpr = Math.min(devicePixelRatio || 1, 2);
+        let w = Math.max(260, Math.floor(r.width * dpr));
+        let h = Math.max(150, Math.floor(r.height * dpr));
+        if (c.width !== w || c.height !== h) {
+          c.width = w;
+          c.height = h;
+        }
+        g.clearRect(0, 0, w, h);
+        let pad = { l: 36, r: 8, t: 8, b: 24 };
+        let pw = w - pad.l - pad.r;
+        let ph = h - pad.t - pad.b;
+        let pVals = history.map(v => v[2]);
+        let top = mode === 1 ? Math.max(100, Math.ceil(Math.max(...history.map(v => Math.max(v[0], v[1]))) / 100) * 100) : Math.min(7, Math.ceil(Math.max(...pVals) * 10) / 10);
+        let bottom = mode === 1 ? 0 : Math.max(4.3, Math.min(Math.min(...pVals) - .05, top - .5));
+        g.font = `${11 * dpr}px system-ui`;
+        g.strokeStyle = '#d9dde3';
+        g.fillStyle = '#5f6b7a';
+        for (let i = 0; i <= 4; i++) {
+          let y = pad.t + ph * i / 4;
+          g.beginPath();
+          g.moveTo(pad.l, y);
+          g.lineTo(w - pad.r, y);
+          g.stroke();
+          g.fillText(mode === 1 ? String(Math.round(top - i * top / 4)) : (top - i * (top - bottom) / 4).toFixed(2), 2, y + 4 * dpr);
+        }
+        g.fillText('時間 →', w - 48 * dpr, h - 4 * dpr);
+        let lines = mode === 1 ? [[0, '#0369a1', top], [1, '#be123c', top]] : [[2, '#047857', top]];
+        lines.forEach(([key, color, max]) => {
+          g.strokeStyle = color;
+          g.lineWidth = 2.5 * dpr;
+          g.beginPath();
+          history.forEach((v, i) => {
+            let x = pad.l + (history.length <= 1 ? 0 : i / (history.length - 1)) * pw;
+            let y = pad.t + ph * (mode === 1 ? 1 - v[key] / max : (top - v[key]) / (top - bottom));
+            i ? g.lineTo(x, y) : g.moveTo(x, y);
+          });
+          g.stroke();
+        });
+      }
+      // 三張培養皿圖共用的畫法：N × N 像素圖 → 圓形培養皿（與其他模擬器同一個函式）
+      const fieldCanvas = document.createElement('canvas');
+      fieldCanvas.width = N;
+      fieldCanvas.height = N;
+      const fieldCtx = fieldCanvas.getContext('2d');
+      function paintDish(target, image, background) {
+        fieldCtx.putImageData(image, 0, 0);
+        DishGrid.paintDish(target, fieldCanvas, { background: background, smoothing: false });
+      }
+      // 熱圖色階：藍 → 青 → 綠 → 黃
+      const HEAT_STOPS = [[0, [26, 65, 220]], [.33, [0, 184, 230]], [.67, [70, 215, 125]], [1, [255, 228, 52]]];
+      function writeHeat(image, i, q) {
+        let j = 0;
+        while (j < HEAT_STOPS.length - 2 && q > HEAT_STOPS[j + 1][0])
+          j++;
+        const [a, ca] = HEAT_STOPS[j];
+        const [b, cb] = HEAT_STOPS[j + 1];
+        const f = Math.max(0, Math.min(1, (q - a) / (b - a)));
+        const p = i * 4;
+        image.data[p] = ca[0] + (cb[0] - ca[0]) * f;
+        image.data[p + 1] = ca[1] + (cb[1] - ca[1]) * f;
+        image.data[p + 2] = ca[2] + (cb[2] - ca[2]) * f;
+        image.data[p + 3] = 255;
+      }
+      // 菌落分布：藍 = 大腸桿菌、粉紅 = 乳酸桿菌，越濃越亮
+      function drawDish() {
+        const image = fieldCtx.createImageData(N, N);
+        const eColor = [18, 145, 255];
+        const lColor = [255, 38, 112];
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          const eAmount = bioE[i];
+          const lAmount = bioL[i];
+          const amount = eAmount + lAmount;
+          if (amount <= .01)
+            continue;
+          const ratio = eAmount / amount;
+          const shade = .48 + .52 * Math.sqrt(Math.min(1, amount));
+          const p = i * 4;
+          image.data[p] = (eColor[0] * ratio + lColor[0] * (1 - ratio)) * shade;
+          image.data[p + 1] = (eColor[1] * ratio + lColor[1] * (1 - ratio)) * shade;
+          image.data[p + 2] = (eColor[2] * ratio + lColor[2] * (1 - ratio)) * shade;
+          image.data[p + 3] = 255;
+        }
+        paintDish(dctx, image, '#081320');
+      }
+      // 營養熱圖
+      function drawNutrients() {
+        const image = fieldCtx.createImageData(N, N);
+        const range = Math.max(.01, val('nutrient') / 100);
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          writeHeat(image, i, Math.max(0, Math.min(1, nutrients[i] / range)));
+        }
+        paintDish(nctx, image);
+      }
+      // pH 熱圖
+      function drawPH() {
+        const image = fieldCtx.createImageData(N, N);
+        for (let k = 0; k < dishIndices.length; k++) {
+          const i = dishIndices[k];
+          writeHeat(image, i, Math.max(0, Math.min(1, (phField[i] - 5.5) / 1.5)));
+        }
+        paintDish(phDishCtx, image);
+      }
+
+      // ===== 事件綁定與啟動 =====
+      // 收合／展開「環境參數」面板
+      document.getElementById('envToggle').onclick = () => {
+        let panel = document.getElementById('envControls');
+        let open = panel.hidden;
+        panel.hidden = !open;
+        document.getElementById('envToggle').setAttribute('aria-expanded', String(open));
+        document.getElementById('envArrow').textContent = open ? '▾' : '▸';
+      };
+      // 開始／暫停
+      document.getElementById('toggle').onclick = () => {
+        running = !running;
+        document.getElementById('toggle').textContent = running ? 'Ⅱ 暫停' : '▶ 繼續';
+        if (running)
+          loop();
+      };
+      document.getElementById('reset').onclick = reset;
+      // 一鍵套用「乳酸桿菌優勢」情境的參數
+      document.getElementById('scenario').onclick = () => {
+        els.muE.value = .65;
+        els.muL.value = 1.05;
+        els.alpha.value = 1.3;
+        els.acid.value = 1.35;
+        els.temp.value = 35;
+        els.humidity.value = 82;
+        els.startE.value = 30;
+        els.startL.value = 45;
+        sync();
+        reset();
+      };
+      // 任一滑桿變動：更新顯示值並重設模擬
+      ids.forEach(id => els[id].addEventListener('input', () => {
+        sync();
+        reset();
+      }));
+      window.addEventListener('resize', () => {
+        drawChart(canvas, ctx, 1);
+        drawChart(phCanvas, phCtx, 2);
+      });
+      sync();
+      reset();
+    })();
+  </script>
+</body>
+</html>
