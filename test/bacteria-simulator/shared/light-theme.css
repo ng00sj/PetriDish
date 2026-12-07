@@ -1,0 +1,29 @@
+/* 淺色主題覆寫（single / multi / drought 三頁共用）
+   取消陰影、動畫、漸層，讓畫面平整、利於閱讀與列印。 */
+html { color-scheme: light; }
+body { background: #f4f5f7; color: #1f2933; overflow-x: hidden; }
+*, *::before, *::after { box-shadow: none !important; text-shadow: none !important;
+  transition: none !important; animation: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+[class*="bg-gradient"] { background-image: none !important; }
+.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl { border-radius: 4px !important; }
+.rounded-full[class*="px-"] { border-radius: 3px !important; }
+
+/* 統一版面：頂部標題列、內容寬度、卡片 */
+body > header { position: static !important; background: #fff !important; border-bottom: 1px solid #d4d8de; }
+body > header .bg-gradient-to-br { display: none !important; }
+.max-w-\[1600px\] { max-width: 1400px !important; }
+main { padding: 16px !important; gap: 16px !important; }
+.bg-lab-panel { background: #fff !important; }
+
+/* 培養皿外框：平面圓圈 */
+.petri-dish-wrapper { position: relative; border-radius: 9999px; background: #fff; border: 1px solid #9aa3af; }
+.petri-canvas { border-radius: 9999px; display: block; cursor: crosshair; }
+
+/* 滑桿 */
+input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #cbd5e1; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; height: 14px; width: 14px;
+  border-radius: 50%; background: #334155; margin-top: -5px; border: 0; }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: #cbd5e1; }
+input[type="range"]::-moz-range-thumb { height: 14px; width: 14px; border-radius: 50%; background: #334155; border: 0; }
