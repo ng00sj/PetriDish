@@ -6,9 +6,12 @@
   <title>微生物競爭｜大腸桿菌 × 乳酸桿菌</title>
   <link rel="stylesheet" href="shared/app.css">
   <style>
-    /* 本頁專屬：折線圖畫布高度；其餘樣式在 shared/app.css */
+    /* 本頁專屬：折線圖畫布高度與防閃爍版面鎖定；其餘樣式在 shared/app.css */
+    .main-stage, .chartbox { min-width: 0; }
     .chartbox canvas { width: 100%; height: 250px; display: block; }
     .chartbox h2 { font-size: 14px; margin: 0 0 8px; }
+    .stat strong, .metric-pill strong { font-variant-numeric: tabular-nums; }
+    #status { min-height: 2.8em; }
     @media (max-width: 780px) { .chartbox canvas { height: 220px; } }
   </style>
 
@@ -341,10 +344,10 @@
         seedBiomass(bioL, l, 36);
         initNutrients();
         history = [[e, l, pH()]];
-        update();
+        update(true);
       }
       // 更新統計數字、圖表與三張培養皿圖
-      function update() {
+      function update(redrawCharts = true) {
         document.getElementById('time').textContent = t.toFixed(1);
         document.getElementById('headTime').textContent = t.toFixed(1);
         document.getElementById('nowE').textContent = Math.round(e);
@@ -360,8 +363,10 @@
           s.textContent = '目前乳酸桿菌相對占優勢；乳酸累積也使估算 pH 逐步下降。';
         else
           s.textContent = '兩菌目前都在培養皿中生長，競爭結果尚未明顯分出。';
-        drawChart(canvas, ctx, 1);
-        drawChart(phCanvas, phCtx, 2);
+        if (redrawCharts) {
+          drawChart(canvas, ctx, 1);
+          drawChart(phCanvas, phCtx, 2);
+        }
         drawDish();
         drawNutrients();
         drawPH();
@@ -408,10 +413,14 @@
         }
         oxygenField = Math.max(0, Math.min(100, oxygenField + dtFrame * (.12 * (val('oxygen') - oxygenField) - .015 * (e + l))));
         t += dtFrame;
-        if (Math.round(t * 10) % 2 === 0)
+        let chartDirty = false;
+        if (Math.round(t * 10) % 2 === 0) {
           history.push([e, l, pH()]);
+          chartDirty = true;
+        }
         if (history.length > 500)
           history.shift();
+        return chartDirty;
       }
       // 單一小步：先算各場的 Laplacian 與局部平均，再逐格更新生物量、營養、酸與 pH
       function stepOnce(dt, p) {
@@ -459,22 +468,28 @@
       function loop() {
         if (!running)
           return;
-        stepGrid();
-        update();
+        const chartDirty = stepGrid();
+        update(chartDirty);
         raf = requestAnimationFrame(loop);
       }
 
       // ===== 繪圖 =====
-      // 折線圖（族群量或 pH 隨時間變化）
-      function drawChart(c, g, mode) {
-        let r = c.getBoundingClientRect();
-        let dpr = Math.min(devicePixelRatio || 1, 2);
-        let w = Math.max(260, Math.floor(r.width * dpr));
-        let h = Math.max(150, Math.floor(r.height * dpr));
+      // 僅在初始化與容器尺寸實際改變時調整畫布像素，避免動畫期間重複清空造成閃爍
+      function resizeChart(c) {
+        const r = c.getBoundingClientRect();
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        const w = Math.max(260, Math.floor(r.width * dpr));
+        const h = Math.max(150, Math.floor(r.height * dpr));
         if (c.width !== w || c.height !== h) {
           c.width = w;
           c.height = h;
         }
+      }
+      // 折線圖（族群量或 pH 隨時間變化）
+      function drawChart(c, g, mode) {
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        const w = c.width;
+        const h = c.height;
         g.clearRect(0, 0, w, h);
         let pad = { l: 36, r: 8, t: 8, b: 24 };
         let pw = w - pad.l - pad.r;
@@ -507,12 +522,15 @@
           g.stroke();
         });
       }
-      // 三張培養皿圖共用的畫法：N × N 像素圖 → 圓形培養皿（與其他模擬器同一個函式）
+      // 三張培養皿圖共用的畫法：N × N 像素圖 → 圓形培養皿（重用 ImageData 緩衝避免每幀重新配置）
       const fieldCanvas = document.createElement('canvas');
       fieldCanvas.width = N;
       fieldCanvas.height = N;
       const fieldCtx = fieldCanvas.getContext('2d');
-      function paintDish(target, image, background) {
+      const dishImage = fieldCtx.createImageData(N, N);
+      const nutImage = fieldCtx.createImageData(N, N);
+      const phImage = fieldCtx.createImageData(N, N);
+      function paintDish(target, image, background = '#081320') {
         fieldCtx.putImageData(image, 0, 0);
         DishGrid.paintDish(target, fieldCanvas, { background: background, smoothing: false });
       }
@@ -533,7 +551,7 @@
       }
       // 菌落分布：藍 = 大腸桿菌、粉紅 = 乳酸桿菌，越濃越亮
       function drawDish() {
-        const image = fieldCtx.createImageData(N, N);
+        dishImage.data.fill(0);
         const eColor = [18, 145, 255];
         const lColor = [255, 38, 112];
         for (let k = 0; k < dishIndices.length; k++) {
@@ -546,31 +564,29 @@
           const ratio = eAmount / amount;
           const shade = .48 + .52 * Math.sqrt(Math.min(1, amount));
           const p = i * 4;
-          image.data[p] = (eColor[0] * ratio + lColor[0] * (1 - ratio)) * shade;
-          image.data[p + 1] = (eColor[1] * ratio + lColor[1] * (1 - ratio)) * shade;
-          image.data[p + 2] = (eColor[2] * ratio + lColor[2] * (1 - ratio)) * shade;
-          image.data[p + 3] = 255;
+          dishImage.data[p] = (eColor[0] * ratio + lColor[0] * (1 - ratio)) * shade;
+          dishImage.data[p + 1] = (eColor[1] * ratio + lColor[1] * (1 - ratio)) * shade;
+          dishImage.data[p + 2] = (eColor[2] * ratio + lColor[2] * (1 - ratio)) * shade;
+          dishImage.data[p + 3] = 255;
         }
-        paintDish(dctx, image, '#081320');
+        paintDish(dctx, dishImage, '#081320');
       }
       // 營養熱圖
       function drawNutrients() {
-        const image = fieldCtx.createImageData(N, N);
         const range = Math.max(.01, val('nutrient') / 100);
         for (let k = 0; k < dishIndices.length; k++) {
           const i = dishIndices[k];
-          writeHeat(image, i, Math.max(0, Math.min(1, nutrients[i] / range)));
+          writeHeat(nutImage, i, Math.max(0, Math.min(1, nutrients[i] / range)));
         }
-        paintDish(nctx, image);
+        paintDish(nctx, nutImage, '#081320');
       }
       // pH 熱圖
       function drawPH() {
-        const image = fieldCtx.createImageData(N, N);
         for (let k = 0; k < dishIndices.length; k++) {
           const i = dishIndices[k];
-          writeHeat(image, i, Math.max(0, Math.min(1, (phField[i] - 5.5) / 1.5)));
+          writeHeat(phImage, i, Math.max(0, Math.min(1, (phField[i] - 5.5) / 1.5)));
         }
-        paintDish(phDishCtx, image);
+        paintDish(phDishCtx, phImage, '#081320');
       }
 
       // ===== 事件綁定與啟動 =====
@@ -586,8 +602,10 @@
       document.getElementById('toggle').onclick = () => {
         running = !running;
         document.getElementById('toggle').textContent = running ? 'Ⅱ 暫停' : '▶ 繼續';
-        if (running)
+        if (running) {
+          cancelAnimationFrame(raf);
           loop();
+        }
       };
       document.getElementById('reset').onclick = reset;
       // 一鍵套用「乳酸桿菌優勢」情境的參數
@@ -608,10 +626,18 @@
         sync();
         reset();
       }));
-      window.addEventListener('resize', () => {
+      const handleChartResize = () => {
+        resizeChart(canvas);
+        resizeChart(phCanvas);
         drawChart(canvas, ctx, 1);
         drawChart(phCanvas, phCtx, 2);
-      });
+      };
+      window.addEventListener('resize', handleChartResize);
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(handleChartResize).observe(canvas.parentElement);
+      }
+      resizeChart(canvas);
+      resizeChart(phCanvas);
       sync();
       reset();
     })();
