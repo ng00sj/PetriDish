@@ -1,13 +1,12 @@
-# 培養皿細菌生長網頁模擬
-## 最新 test
-[link](https://ng00sj.github.io/PetriDish/test/test/)
+# 培養皿細菌生長網頁網格模擬
+## 最新整合版 test
+[細菌生長模擬器](https://ng00sj.github.io/PetriDish/test/test/)
 
-## 基本生長模擬
+## 舊版模擬
 [單菌模擬器](https://ng00sj.github.io/PetriDish/單菌模擬器)
 
 [多菌模擬器](https://ng00sj.github.io/PetriDish/多菌模擬器)
 
-## 現象模擬
 [現象一：pH 值調節競爭](https://ng00sj.github.io/PetriDish/20261202大腸桿菌和乳酸桿菌競爭生長v1)
 
 [現象二：盤尼西林抑菌](https://ng00sj.github.io/PetriDish/N2)
@@ -25,6 +24,9 @@
 20261130-1204 更新：
 * 更新單菌模擬器、多菌模擬器。
 * 新增三個現象的模擬頁面。
+
+20261207~1209 更新：
+* 合併、加導覽列、改風格、調排版。
 
 ## 模擬內容物
 ### 環境因子
