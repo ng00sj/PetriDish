@@ -45,8 +45,8 @@ $$
 t}\,\eta_k\right)}_{\text{環境加權生長}} \\
 &\quad + \underbrace{D_{b,k}^{\text{eff}} \nabla^2 b_k}_{\text{濕度調節擴散}} - \underbrace{\nabla \cdot
 \left[\chi_k\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \nabla b_k\right]}_{\text{自我聚集}} \\
-&\quad + \underbrace{\nabla \cdot \left\{M_{\text{ch},k} \phi_k \nabla
-\Big[2\phi_k(1-\phi_k)(1-2\phi_k) - \kappa_{\text{ch},k}\nabla^2\phi_k\Big]\right\}}_{\text{相分離}} \\
+&\quad + \underbrace{\nabla \cdot \left\lbrace M_{\text{ch},k} \phi_k \nabla
+\Big[2\phi_k(1-\phi_k)(1-2\phi_k) - \kappa_{\text{ch},k}\nabla^2\phi_k\Big]\right\rbrace}_{\text{相分離}} \\
 &\quad - \underbrace{d\big(1 - E_k(x,y)\big)\,b_k}_{\text{逆境衰亡}} - \underbrace{\gamma_{T,k} T \,
 b_k}_{\text{毒殺}}
 \end{aligned}
