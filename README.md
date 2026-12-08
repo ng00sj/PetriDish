@@ -35,7 +35,7 @@
 ### 其他方程式
 * 細菌動態（其中 $\mu_k(c) = \dfrac{\mu_{\max,k}\,c}{K_{c,k} + c}$，環境適應度 $E_k(x,y) = f_T(T)\,f_{\text{pH},k}(\text{pH})\,f_{O_2,k}(O_2)\,f_H(H)$。）：
 
-  ```math
+  $$
   \begin{aligned}
   \frac{\partial b_k}{\partial t} &= \underbrace{\mu_k(c)\, E_k(x,y)\, b_k \left(1 -
   \frac{b_{\text{tot}}}{K}\right)_+ \left(1 + \sigma_{\eta,k}\sqrt{\Delta
@@ -47,7 +47,7 @@
   &\quad - \underbrace{d\big(1 - E_k(x,y)\big)\,b_k}_{\text{逆境衰亡}} - \underbrace{\gamma_{T,k} T \,
   b_k}_{\text{毒殺}}
   \end{aligned}
-  ```
+  $$
 
   * 細菌生長：有隨機性、受營養（Monod Model）、適應度影響。
   * 細菌移動：擴散（受濕度影響）、聚集、相分離（Cahn-Hilliard Model）。
@@ -55,7 +55,7 @@
 
 * 環境場動態：pH 值、含氧量、營養、毒素。
 
-  ```math
+  $$
   \begin{aligned}
   \frac{\partial (\text{pH})}{\partial t} = \underbrace{D_{\text{pH}} \nabla^2 (\text{pH})}_{\text{離子擴散}} + \underbrace{\alpha_{\text{pH}} \, \frac{c}{K_c + c} \, b_{\text{tot}}}_{\text{代謝產酸/產鹼}} + \underbrace{\beta_{\text{buf}} (\text{pH}_{\text{env}} - \text{pH})}_{\text{緩衝液平衡}}\\
   \frac{\partial O_2}{\partial t} = \underbrace{D_{O_2} \nabla^2 O_2}_{\text{氧氣擴散}} - \underbrace{q_{O_2} \, \frac{c}{K_c + c} \frac{O_2}{K_{O_2} + O_2} \, b_{\text{tot}}}_{\text{好氧呼吸消耗}} + \underbrace{k_{La} (O_{2,\text{env}} - O_2)}_{\text{空氣溶氧補充}}\\
@@ -63,7 +63,7 @@
   \frac{\partial T}{\partial t} = \underbrace{D_T \nabla^2 T}_{\text{毒素擴散}} + \sum_{k=1}^{M}
   \underbrace{p_{T,k} \frac{c}{K_{c,k} + c} b_k}_{\text{毒素分泌}} - \underbrace{\lambda_T T}_{\text{自然降解}}
   \end{aligned}
-  ```
+  $$
 
 
 ## 說明
