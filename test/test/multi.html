@@ -1439,7 +1439,7 @@
                   bAcc += bk * col[2];
                 }
               }
-              const boost = Math.min(1.35, 0.22 + (bVal / K) * 0.95) / bVal;
+              const boost = Math.min(1.35, (bVal / K) * 0.95) / bVal;
               dataB[pIdx] = Math.min(255, Math.round(rAcc * boost));
               dataB[pIdx + 1] = Math.min(255, Math.round(gAcc * boost));
               dataB[pIdx + 2] = Math.min(255, Math.round(bAcc * boost));
