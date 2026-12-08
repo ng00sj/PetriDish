@@ -1,157 +1,284 @@
 <!doctype html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>微生物競爭｜大腸桿菌 × 乳酸桿菌</title>
+  <title>現象一：pH 值調節．雙菌競爭</title>
   <link rel="stylesheet" href="shared/app.css">
   <style>
     /* 本頁專屬：折線圖畫布高度與防閃爍版面鎖定；其餘樣式在 shared/app.css */
-    .main-stage, .chartbox { min-width: 0; }
-    .chartbox canvas { width: 100%; height: 250px; display: block; }
-    .chartbox h2 { font-size: 14px; margin: 0 0 8px; }
-    .stat strong, .metric-pill strong { font-variant-numeric: tabular-nums; }
-    #status { min-height: 2.8em; }
-    @media (max-width: 780px) { .chartbox canvas { height: 220px; } }
+    .app-grid {
+      grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+    }
+
+    .app-grid>.main-stage {
+      grid-column: 1;
+    }
+
+    .app-grid>.sidebar {
+      grid-column: 2;
+      position: sticky;
+      top: 16px;
+    }
+
+    .main-stage,
+    .chartbox {
+      min-width: 0;
+    }
+
+    .btn-row.start-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .btn-row.start-actions .wide {
+      grid-column: auto;
+    }
+
+    .brush-panel {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: 10px;
+      align-items: start;
+    }
+
+    .brush-panel>.card-header {
+      grid-column: 1 / -1;
+      margin-bottom: 0;
+    }
+
+    .brush-panel>.control {
+      width: 320px;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .chartbox canvas {
+      width: 100%;
+      height: 160px;
+      display: block;
+    }
+
+    .chartbox h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .status-charts {
+      display: grid;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .stat strong,
+    .metric-pill strong {
+      font-variant-numeric: tabular-nums;
+    }
+
+    #status {
+      min-height: 2.8em;
+    }
+
+    .sidebar>.status-card {
+      margin-bottom: 16px;
+    }
+
+    .sidebar>.status-card .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (max-width: 1099px) {
+      .app-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .app-grid>.main-stage,
+      .app-grid>.sidebar {
+        grid-column: 1;
+      }
+
+      .app-grid>.sidebar {
+        position: static;
+      }
+    }
+
   </style>
 
   <!-- 共用的 160×160 圓形培養皿網格 -->
   <script src="shared/dish-grid.js"></script>
 </head>
+
 <body>
-<header class="app-header">
-  <div class="header-inner">
-    <div class="brand">
-      <div class="brand-title"><span>大腸桿菌 × 乳酸桿菌</span><span class="brand-tag">簡化競爭生長模型</span></div>
-      <div class="brand-sub">設定培養條件，並用滑鼠塗抹兩種菌的初始接種位置與菌量。</div>
-    </div>
-    <div class="header-metrics">
-      <span class="metric-pill">t = <strong id="headTime">0.0</strong></span>
-    </div>
-  </div>
-</header>
-<main class="app-grid">
-  <section class="main-stage">
-    <div class="card">
-      <div class="stats">
-        <div class="stat"><small>模擬時間</small><strong id="time" class="c-green">0.0</strong></div>
-        <div class="stat"><small>大腸桿菌相對量</small><strong id="nowE" class="c-blue">0</strong></div>
-        <div class="stat"><small>乳酸桿菌相對量</small><strong id="nowL" class="c-rose">0</strong></div>
-        <div class="stat"><small>目前 pH（估算）</small><strong id="nowPH" class="c-green">7.0</strong></div>
-        <div class="stat"><small>剩餘營養</small><strong id="nowNutrient" class="c-green">100%</strong></div>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-title"><span>現象一模擬器：pH 值調節</span><span class="brand-tag">大腸桿菌、乳酸桿菌</span></div>
+        <div class="brand-sub">乳酸桿菌產生乳酸調節 pH 值對競爭的影響</div>
+      </div>
+      <div class="header-metrics">
+        <span class="metric-pill">t = <strong id="headTime">0.0</strong></span>
       </div>
     </div>
-    <div class="card">
-      <div class="dishes-grid cols-3">
-        <div>
-          <div class="dish-title" style="justify-content:center;margin-bottom:8px">菌落網格分布</div>
-          <div class="dish"><canvas id="dish" width="400" height="400"></canvas></div>
-          <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>大腸桿菌</span><span><i class="dot" style="background:var(--rose)"></i>乳酸桿菌</span></div>
-          <p class="card-sub" style="text-align:center;margin-top:8px">選擇右側的接種菌種後，按住滑鼠左鍵並拖曳塗抹初始菌液。</p>
-        </div>
-        <div>
-          <div class="dish-title" style="justify-content:center;margin-bottom:8px">營養基質分布（紅外線示意）</div>
-          <div class="dish"><canvas id="nutrientDish" width="400" height="400"></canvas></div>
-          <div class="colorbar"><div class="colorbar-bar" style="background:linear-gradient(90deg,#1a41dc,#00b8e6,#46d77d,#ffe434)"></div>
-          <div class="colorbar-labels"><span>低（藍）</span><span>營養濃度</span><span>高（黃）</span></div></div>
-        </div>
-        <div>
-          <div class="dish-title" style="justify-content:center;margin-bottom:8px">pH 值分布</div>
-          <div class="dish"><canvas id="phDish" width="400" height="400"></canvas></div>
-          <div class="colorbar"><div class="colorbar-bar" style="background:linear-gradient(90deg,#1a41dc,#00b8e6,#46d77d,#ffe434)"></div>
-          <div class="colorbar-labels"><span>較酸（藍）</span><span>pH</span><span>較中性（黃）</span></div></div>
-        </div>
-      </div>
-      <p class="card-sub" style="text-align:center;margin-top:8px">營養總量會緩慢補充；菌落消耗營養並改變局部 pH。</p>
-      <div class="visuals">
-        <div class="chartbox">
-          <h2>菌量變化</h2>
-          <canvas id="chart"></canvas>
-          <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>大腸桿菌</span><span><i class="dot" style="background:var(--rose)"></i>乳酸桿菌</span></div>
-          <h2 style="margin-top:20px">pH 值對時間</h2>
-          <canvas id="phChart"></canvas>
-          <div class="legend"><span><i class="dot" style="background:var(--green)"></i>估算 pH</span></div>
-        </div>
-      </div>
-      <p id="status" class="readout">調整條件後按「開始」，觀察菌落、營養分布與 pH 如何變化。</p>
-      <div class="model">依參考公式作簡化網格近似：生長率採 Monod 項 μ(c)=μmax·c/(Kc+c)，並乘上溫度、pH、氧氣及濕度適應度；營養在各網格中緩慢補充、擴散並被菌落消耗；乳酸桿菌產生的酸會擴散、衰減並形成局部 pH，抑制大腸桿菌。計算域與其他模擬器相同：160×160 格的圓形培養皿，培養皿外的格子不參與計算；菌量越多，該菌代表色越亮；同一格若有兩菌，左右半格分別呈現兩菌各自的顏色深淺。生長加入依時間步長縮放的隨機擾動。營養不足時菌量會衰減；初始菌量與位置由使用者按住滑鼠左鍵拖曳塗抹設定。菌落擴散以簡化方式呈現，未完整求解 Cahn–Hilliard 偏微分方程。兩菌合計菌量上限為 1000，接近上限時生長會逐漸放慢。營養與 pH 網格皆由藍（低）至黃（高）；本模型供教學示意，不代表實驗測量。</div>
-    </div>
-  </section>
-  <aside class="sidebar">
-   <div class="card">
-    <div class="card-header"><div class="card-title">調整實驗條件</div></div>
-    <div class="controls">
-      <h3 class="group-title">菌種與競爭參數</h3>
-      <div class="control">
-        <div class="row"><label for="muE">大腸桿菌生長率</label><span class="val" id="muEval"></span></div>
-        <div class="hint">數值越大，資源充足時增長越快</div>
-        <input id="muE" type="range" min="0.2" max="1.5" step="0.05" value="0.85">
-      </div>
-      <div class="control">
-        <div class="row"><label for="muL">乳酸桿菌生長率</label><span class="val" id="muLval"></span></div>
-        <div class="hint">乳酸桿菌的酸性環境優勢會在下方另行設定</div>
-        <input id="muL" type="range" min="0.2" max="1.5" step="0.05" value="0.72">
-      </div>
-      <div class="control">
-        <div class="row"><label for="alpha">乳酸桿菌對大腸桿菌的抑制</label><span class="val" id="alphaval"></span></div>
-        <div class="hint">數值越大，大腸桿菌受競爭影響越強</div>
-        <input id="alpha" type="range" min="0" max="2" step="0.05" value="1.5">
-      </div>
-      <div class="control">
-        <div class="row"><label for="acid">酸性抑制強度</label><span class="val" id="acidval"></span></div>
-        <div class="hint">模擬乳酸累積對大腸桿菌的額外抑制</div>
-        <input id="acid" type="range" min="0" max="2" step="0.05" value="1.2">
-      </div>
-      <h3 class="group-title">環境參數</h3>
-      <div class="environment"><button type="button" id="envToggle" class="env-toggle" aria-expanded="true"><span>環境參數</span><span id="envArrow">▾</span></button>
-        <div id="envControls" class="controls env-controls">
+  </header>
+  <main class="app-grid">
+    <section class="main-stage">
+      <div class="card">
+        <div class="btn-row start-actions">
+          <button id="toggle" class="btn btn-primary">▶ 開始</button>
+          <button id="reset" class="btn">↺ 重設</button>
+          <button id="scenario" class="btn wide">套用「乳酸桿菌優勢」環境包</button>
           <div class="control">
-            <div class="row"><label for="temp">培養溫度</label><span class="val" id="tempval"></span></div>
-            <div class="hint">溫度偏離適合範圍時，兩菌生長都會變慢</div>
-            <input id="temp" type="range" min="10" max="45" step="1" value="37">
-          </div>
-          <div class="control">
-            <div class="row"><label for="humidity">環境濕度</label><span class="val" id="humidityval"></span></div>
-            <div class="hint">作為培養皿水分條件的簡化影響因子</div>
-            <input id="humidity" type="range" min="30" max="100" step="1" value="70">
-          </div>
-          <div class="control">
-            <div class="row"><label for="oxygen">氧氣供應</label><span class="val" id="oxygenval"></span></div>
-            <div class="hint">調整培養皿可用氧氣，氧氣也會在模擬中被消耗與補充</div>
-            <input id="oxygen" type="range" min="0" max="100" step="1" value="75">
-          </div>
-          <div class="control">
-            <div class="row"><label for="nutrient">初始營養濃度</label><span class="val" id="nutrientval"></span></div>
-            <div class="hint">開始後會緩慢補充，並在網格中擴散</div>
-            <input id="nutrient" type="range" min="10" max="100" step="5" value="55">
+            <div class="row"><label for="speed">模擬速度</label><select id="speed" class="select-box">
+                <option value="0.25" selected>慢</option>
+                <option value="0.5">中</option>
+                <option value="1">快</option>
+              </select></div>
           </div>
         </div>
       </div>
-      <h3 class="group-title">初始接種塗抹</h3>
-      <div class="control">
-        <div class="row"><label for="paintSpecies">接種菌種</label><select id="paintSpecies" class="select-box"><option value="e">大腸桿菌</option><option value="l">乳酸桿菌</option></select></div>
+      <div class="card brush-panel">
+        <div class="control">
+          <div class="row">
+            <label for="paintSpecies">畫筆</label>
+            <select id="paintSpecies" class="select-box">
+              <option value="e">大腸桿菌</option>
+              <option value="l">乳酸桿菌</option>
+            </select>
+            <button type="button" id="clearInoculum" class="btn">清除全部</button>
+          </div>
+        </div>
+        <div class="control">
+          <div class="row"><label for="paintAmount">單次塗抹量</label><span class="val" id="paintAmountVal"></span></div>
+          <input id="paintAmount" type="range" min="0.05" max="0.80" step="0.05" value="0.25">
+        </div>
+        <div class="control">
+          <div class="row"><label for="paintRadius">塗抹筆刷半徑</label><span class="val" id="paintRadiusVal"></span></div>
+          <input id="paintRadius" type="range" min="1" max="12" step="1" value="4">
+        </div>
       </div>
-      <div class="control">
-        <div class="row"><label for="paintAmount">單次塗抹量</label><span class="val" id="paintAmountVal"></span></div>
-        <div class="hint">拖曳經過的格子會累積接種量</div>
-        <input id="paintAmount" type="range" min="0.05" max="0.80" step="0.05" value="0.25">
+      <div class="card">
+        <div class="dishes-grid cols-3">
+          <div>
+            <div class="dish-title" style="justify-content:center;margin-bottom:8px">培養皿</div>
+            <div class="dish"><canvas id="dish" width="400" height="400"></canvas></div>
+            <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>大腸桿菌</span><span><i class="dot"
+                  style="background:var(--rose)"></i>乳酸桿菌</span></div>
+          </div>
+          <div>
+            <div class="dish-title" style="justify-content:center;margin-bottom:8px">營養基質分布（紅外線示意）</div>
+            <div class="dish"><canvas id="nutrientDish" width="400" height="400"></canvas></div>
+            <div class="colorbar">
+              <div class="colorbar-bar" style="background:linear-gradient(90deg,#1a41dc,#00b8e6,#46d77d,#ffe434)"></div>
+              <div class="colorbar-labels"><span>低（藍）</span><span>營養濃度</span><span>高（黃）</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="dish-title" style="justify-content:center;margin-bottom:8px">pH 值分布</div>
+            <div class="dish"><canvas id="phDish" width="400" height="400"></canvas></div>
+            <div class="colorbar">
+              <div class="colorbar-bar" style="background:linear-gradient(90deg,#1a41dc,#00b8e6,#46d77d,#ffe434)"></div>
+              <div class="colorbar-labels"><span>較酸（藍）</span><span>pH</span><span>較中性（黃）</span></div>
+            </div>
+          </div>
+        </div>
+        <p id="status" class="readout">調整條件後按「開始」，觀察菌落、營養分布與 pH 如何變化。</p>
       </div>
-      <div class="control">
-        <div class="row"><label for="paintRadius">塗抹筆刷半徑</label><span class="val" id="paintRadiusVal"></span></div>
-        <input id="paintRadius" type="range" min="1" max="12" step="1" value="4">
+    </section>
+    <aside class="sidebar">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">狀態監測</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><small>大腸桿菌相對量</small><strong id="nowE" class="c-blue">0</strong></div>
+          <div class="stat"><small>乳酸桿菌相對量</small><strong id="nowL" class="c-rose">0</strong></div>
+          <div class="stat"><small>目前 pH（估算）</small><strong id="nowPH" class="c-green">7.0</strong></div>
+          <div class="stat"><small>剩餘營養</small><strong id="nowNutrient" class="c-green">100%</strong></div>
+        </div>
+        <div class="status-charts">
+          <div class="control chartbox">
+            <h3>菌量變化</h3>
+            <canvas id="chart"></canvas>
+            <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>大腸桿菌</span><span><i class="dot"
+                  style="background:var(--rose)"></i>乳酸桿菌</span></div>
+          </div>
+          <div class="control chartbox">
+            <h3>pH 值對時間</h3>
+            <canvas id="phChart"></canvas>
+            <div class="legend"><span><i class="dot" style="background:var(--green)"></i>估算 pH</span></div>
+          </div>
+        </div>
       </div>
-      <div class="control">
-        <div class="row"><span>接種圖樣</span><button type="button" id="clearInoculum" class="btn">清除全部</button></div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">參數調整</div>
+        </div>
+        <div class="controls">
+          <div class="environment"><button type="button" class="env-toggle"
+              aria-expanded="true"><span>環境參數</span><span>▾</span></button>
+            <div class="controls env-controls">
+              <div class="control">
+                <div class="row"><label for="temp">溫度</label><span class="val" id="tempval"></span></div>
+                <input id="temp" type="range" min="10" max="45" step="1" value="37">
+              </div>
+              <div class="control">
+                <div class="row"><label for="humidity">濕度</label><span class="val" id="humidityval"></span></div>
+                <input id="humidity" type="range" min="30" max="100" step="1" value="70">
+              </div>
+              <div class="control">
+                <div class="row"><label for="oxygen">氧氣供應</label><span class="val" id="oxygenval"></span></div>
+                <input id="oxygen" type="range" min="0" max="100" step="1" value="75">
+              </div>
+              <div class="control">
+                <div class="row"><label for="nutrient">初始營養濃度</label><span class="val" id="nutrientval"></span></div>
+                <div class="hint">開始後會緩慢補充並擴散</div>
+                <input id="nutrient" type="range" min="10" max="100" step="5" value="55">
+              </div>
+            </div>
+          </div>
+          <div class="environment"><button type="button" class="env-toggle"
+              aria-expanded="true"><span>細菌參數</span><span>▾</span></button>
+            <div class="controls env-controls">
+              <div class="control">
+                <div class="row"><label for="muE">大腸桿菌生長率</label><span class="val" id="muEval"></span></div>
+                <input id="muE" type="range" min="0.2" max="1.5" step="0.05" value="0.85">
+              </div>
+              <div class="control">
+                <div class="row"><label for="muL">乳酸桿菌生長率</label><span class="val" id="muLval"></span></div>
+                <input id="muL" type="range" min="0.2" max="1.5" step="0.05" value="0.72">
+              </div>
+              <div class="control">
+                <div class="row"><label for="alpha">乳酸桿菌對大腸桿菌的抑制</label><span class="val" id="alphaval"></span></div>
+                <div class="hint">數值越大，大腸桿菌受競爭影響越強</div>
+                <input id="alpha" type="range" min="0" max="2" step="0.05" value="1.5">
+              </div>
+              <div class="control">
+                <div class="row"><label for="acid">酸性抑制強度</label><span class="val" id="acidval"></span></div>
+                <div class="hint">乳酸累積對大腸桿菌的額外抑制</div>
+                <input id="acid" type="range" min="0" max="2" step="0.05" value="1.2">
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="control">
-        <div class="row"><label for="speed">模擬速度</label><select id="speed" class="select-box"><option value="0.25" selected>慢</option><option value="0.5">中</option><option value="1">快</option></select></div>
-      </div>
-    </div>
-    <div class="btn-row" style="margin-top:14px"><button id="toggle" class="btn btn-primary">▶ 開始</button><button id="reset" class="btn">↺ 重設</button><button id="scenario" class="btn wide">🧪 套用「乳酸桿菌優勢」情境</button></div>
-     </div>
-  </aside>
-</main>
-<div class="footer">微生物互動會受菌株、培養基、溫度及氧氣等條件影響；此頁僅呈現簡化趨勢。</div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">模擬方式</div>
+        </div>
+        <div class="model">
+          依參考公式作簡化網格近似：生長率採 Monod 項
+          μ(c)=μmax·c/(Kc+c)，並乘上溫度、pH、氧氣及濕度適應度；營養在各網格中緩慢補充、擴散並被菌落消耗；乳酸桿菌產生的酸會擴散、衰減並形成局部 pH，抑制大腸桿菌。計算域與其他模擬器相同：160×160
+          格的圓形培養皿，培養皿外的格子不參與計算；菌量越多，該菌代表色越亮；同一格若有兩菌，左右半格分別呈現兩菌各自的顏色深淺。生長加入依時間步長縮放的隨機擾動。營養不足時菌量會衰減；初始菌量與位置由使用者按住滑鼠左鍵拖曳塗抹設定。菌落擴散以簡化方式呈現，未完整求解
+          Cahn–Hilliard 偏微分方程。兩菌合計菌量上限為 1000，接近上限時生長會逐漸放慢。營養與 pH 網格皆由藍（低）至黃（高）；本模型供教學示意，不代表實驗測量。
+        </div>
+    </aside>
+  </main>
 
   <script>
     (() => {
@@ -404,7 +531,6 @@
       }
 
       function update(redrawCharts = true) {
-        document.getElementById('time').textContent = t.toFixed(1);
         document.getElementById('headTime').textContent = t.toFixed(1);
         const fmt = (v) => v < .05 ? '0' : v < 10 ? v.toFixed(1) : String(Math.round(v));
         document.getElementById('nowE').textContent = fmt(e);
@@ -670,13 +796,17 @@
       }
 
       // ===== 事件綁定與啟動 =====
-      document.getElementById('envToggle').onclick = () => {
-        let panel = document.getElementById('envControls');
-        let open = panel.hidden;
-        panel.hidden = !open;
-        document.getElementById('envToggle').setAttribute('aria-expanded', String(open));
-        document.getElementById('envArrow').textContent = open ? '▾' : '▸';
-      };
+      document.querySelectorAll('.environment').forEach((group) => {
+        const toggle = group.querySelector('.env-toggle');
+        const panel = group.querySelector('.env-controls');
+        const arrow = toggle.querySelector('span:last-child');
+        toggle.addEventListener('click', () => {
+          const open = panel.hidden;
+          panel.hidden = !open;
+          toggle.setAttribute('aria-expanded', String(open));
+          arrow.textContent = open ? '▾' : '▸';
+        });
+      });
 
       document.getElementById('toggle').onclick = () => {
         if (!running && e + l < .01) {
@@ -756,4 +886,5 @@
     })();
   </script>
 </body>
+
 </html>
