@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>細菌菌落反應擴散模擬器 | Reaction-Diffusion Petri Dish</title>
+  <title>多菌模擬器</title>
 
   <!-- 外部函式庫 -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -19,14 +20,15 @@
   <!-- 共用的 160×160 圓形培養皿網格 -->
   <script src="shared/dish-grid.js"></script>
 </head>
+
 <body>
 
   <!-- 頂部導覽列 -->
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-title"><span>多菌種生態競爭反應擴散模擬器</span><span class="brand-tag">Multi-Species 2D PDE</span></div>
-        <div class="brand-sub">獨立物種相分離 · 酸鹼/溶氧/毒素微環境耦合競爭</div>
+        <div class="brand-title"><span>多菌種模擬器</span><span class="brand-tag">大腸桿菌、枯草桿菌、乳酸桿菌、綠膿桿菌、金黃色葡萄球菌 +</span></div>
+        <div class="brand-sub">多種細菌和環境的交互作用</div>
       </div>
       <div class="header-metrics">
         <span class="metric-pill">STEP <strong id="statStep">0</strong></span>
@@ -48,8 +50,12 @@
         <!-- 播放控制按鈕群 -->
         <div class="flex flex-wrap items-center gap-2">
           <button id="btnPlayPause" class="btn btn-primary">
-            <svg id="iconPlay" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-            <svg id="iconPause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <svg id="iconPlay" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <svg id="iconPause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
             <span id="textPlayPause">開始模擬</span>
           </button>
 
@@ -61,30 +67,14 @@
             <span>單步 (+10)</span>
           </button>
 
-          <button id="btnScatterDots" class="btn" title="在培養皿內隨機疊加點狀菌落（可連續點擊）">
-            <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="7" cy="8" r="2.2"/><circle cx="16" cy="7" r="1.8"/><circle cx="12" cy="13" r="2.5"/><circle cx="7" cy="17" r="1.7"/><circle cx="17" cy="16" r="2.1"/>
-            </svg>
-            <span>點撒菌</span>
-          </button>
-
-          <button id="btnScatterStreaks" class="btn" title="在培養皿內隨機疊加條狀抹菌（可連續點擊）">
-            <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <path d="M5 9c4-3 10-3 14 0"/><path d="M4 13c5-2.5 11-2.5 16 0"/><path d="M6 17c3.5-2 8.5-2 12 0"/>
-            </svg>
-            <span>條狀抹菌</span>
-          </button>
-
           <button id="btnClear" class="btn btn-danger" title="清空菌落並補滿營養鹽">
             <svg class="w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              <path d="M3 6h18" />
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
             </svg>
             <span>清空培養皿</span>
           </button>
-        </div>
-
-        <!-- 模擬速度與視覺模式切換 -->
-        <div class="flex flex-wrap items-center gap-3">
           <!-- 速度選擇 -->
           <div class="flex items-center gap-2 bg-slate-900/90 px-2.5 py-1.5 rounded-xl border border-lab-border">
             <span class="text-xs text-slate-400">速度</span>
@@ -96,27 +86,44 @@
               <option value="30" class="bg-slate-900">30 steps/f</option>
             </select>
           </div>
-
-          <!-- 生物量色彩模式切換 -->
-          <div class="seg-group">
-            <button id="modeStrains" class="seg-btn active">
-              多菌種螢光分色
-            </button>
-            <button id="modeInferno" class="seg-btn">
-              總密度熱圖
-            </button>
+          <div class="flex items-center gap-2 bg-slate-900/90 px-2.5 py-1.5 rounded-xl border border-lab-border">
+            <span class="text-xs text-slate-400">模式</span>
+            <div class="seg-group">
+              <button id="modeStrains" class="seg-btn active">
+                多菌種螢光分色
+              </button>
+              <button id="modeInferno" class="seg-btn">
+                總密度
+              </button>
+            </div>
           </div>
+          <!-- 生物量色彩模式切換 -->
         </div>
       </div>
 
       <!-- 菌種選擇與接種畫筆工具列 -->
       <div class="card flex flex-col gap-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-            選擇接種與編輯之目標菌種（點選後可在培養皿畫線，或於右側微調該菌專屬屬性）：
-          </span>
           <div class="flex items-center gap-2">
+            <button id="btnScatterDots" class="btn" title="在培養皿內隨機疊加點狀菌落（可連續點擊）">
+              <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="7" cy="8" r="2.2" />
+                <circle cx="16" cy="7" r="1.8" />
+                <circle cx="12" cy="13" r="2.5" />
+                <circle cx="7" cy="17" r="1.7" />
+                <circle cx="17" cy="16" r="2.1" />
+              </svg>
+              <span>點撒菌</span>
+            </button>
+            <button id="btnScatterStreaks" class="btn" title="在培養皿內隨機疊加條狀抹菌（可連續點擊）">
+              <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <path d="M5 9c4-3 10-3 14 0" />
+                <path d="M4 13c5-2.5 11-2.5 16 0" />
+                <path d="M6 17c3.5-2 8.5-2 12 0" />
+              </svg>
+              <span>條狀抹菌</span>
+            </button>
             <button id="btnSeedAllFive" class="btn">
               五菌混合點撒
             </button>
@@ -130,6 +137,22 @@
         <div id="speciesSelectorBar" class="flex flex-wrap items-center gap-2">
           <!-- 由 JS 動態生成菌種按鈕 -->
         </div>
+
+        <!-- 互動提示與游標探針資訊列 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3 text-slate-400">
+            <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-800">
+              <span class="text-[11px] text-slate-400">畫筆粗細</span>
+              <input id="paramBrush" type="range" min="1.0" max="6.0" step="0.5" value="2.2" class="w-16" />
+              <span id="valBrush" class="font-mono text-[11px] text-sky-400 font-semibold">2.2</span>
+            </div>
+          </div>
+          <div id="probeReadout"
+            class="font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
+            游標探針：將滑鼠移至培養皿內檢視局部數值
+          </div>
+        </div>
+
       </div>
 
       <!-- 雙培養皿主畫布區 -->
@@ -142,10 +165,11 @@
               <div class="flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
                 <h2 class="text-sm font-semibold text-slate-100">
-                  多菌種生物量 <span class="font-mono text-xs text-slate-400">bₖ(x,y,t)</span>
+                  培養皿
                 </h2>
               </div>
-              <span id="activeStrainsCount" class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+              <span id="activeStrainsCount"
+                class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
                 5 種菌
               </span>
             </div>
@@ -153,17 +177,22 @@
             <!-- 培養皿本體 -->
             <div class="dish">
               <canvas id="canvasBiomass" class="petri-canvas w-full h-full"></canvas>
-              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm text-[10px] font-mono text-slate-300 whitespace-nowrap shadow">
-                總量 <span id="badgeTotalB" class="text-amber-400 font-semibold">0.0</span> · 峰值 <span id="badgeMaxB" class="text-sky-400 font-semibold">0.00</span>
+              <div
+                class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm text-[10px] font-mono text-slate-300 whitespace-nowrap shadow">
+                總量 <span id="badgeTotalB" class="text-amber-400 font-semibold">0.0</span> · 峰值 <span id="badgeMaxB"
+                  class="text-sky-400 font-semibold">0.00</span>
               </div>
             </div>
 
             <!-- 動態菌種圖例 / Inferno Colorbar 圖例 -->
-            <div id="legendStrainsBar" class="w-full max-w-[320px] mt-3.5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px]">
+            <div id="legendStrainsBar"
+              class="w-full max-w-[320px] mt-3.5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px]">
               <!-- 由 JS 動態更新各菌種顏色與佔比 -->
             </div>
             <div id="legendInfernoBar" class="w-full max-w-[320px] mt-3.5 hidden flex-col gap-1">
-              <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #000004, #1b0c41, #4a0c6b, #781c6d, #a52c60, #cf4446, #ed6925, #fb9b06, #f7d13d, #fcffa4);"></div>
+              <div class="h-2.5 w-full rounded-full border border-slate-700/80"
+                style="background: linear-gradient(90deg, #000004, #1b0c41, #4a0c6b, #781c6d, #a52c60, #cf4446, #ed6925, #fb9b06, #f7d13d, #fcffa4);">
+              </div>
               <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
                 <span>0.00 (無菌)</span>
                 <span>0.25</span>
@@ -186,16 +215,16 @@
               <!-- 右培養皿場域切換按鈕群 -->
               <div class="seg-group">
                 <button id="envViewNutrient" class="env-view-btn seg-btn active">
-                  營養 c
+                  營養
                 </button>
                 <button id="envViewPH" class="env-view-btn seg-btn">
-                  酸鹼 pH
+                  酸鹼
                 </button>
-                <button id="envViewO2" class="env-view-btn px-2 py-0.5 rounded-md font-medium transition text-slate-400 hover:text-slate-200">
-                  含氧 O₂
+                <button id="envViewO2" class="env-view-btn seg-btn">
+                  含氧
                 </button>
                 <button id="envViewToxin" class="env-view-btn seg-btn">
-                  毒素 T
+                  毒素
                 </button>
               </div>
             </div>
@@ -203,15 +232,14 @@
             <!-- 培養皿本體 -->
             <div class="dish">
               <canvas id="canvasNutrient" class="petri-canvas w-full h-full"></canvas>
-              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm text-[10px] font-mono text-slate-300 whitespace-nowrap shadow">
-                No-Flux 圓形邊界 · R = 70
-              </div>
             </div>
 
             <!-- 右培養皿動態 Colorbar 圖例 -->
             <div class="w-full max-w-[320px] mt-3.5 flex flex-col gap-1">
               <div id="legendNutrient">
-                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #440154, #482878, #3e4989, #31688e, #26828e, #1f9e89, #35b779, #6ece58, #b5de2b, #fde725);"></div>
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80"
+                  style="background: linear-gradient(90deg, #440154, #482878, #3e4989, #31688e, #26828e, #1f9e89, #35b779, #6ece58, #b5de2b, #fde725);">
+                </div>
                 <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
                   <span>0.00 (耗盡)</span>
                   <span>0.25</span>
@@ -221,7 +249,8 @@
                 </div>
               </div>
               <div id="legendPH" class="hidden">
-                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6);"></div>
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80"
+                  style="background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6);"></div>
                 <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
                   <span>4.0 (強酸)</span>
                   <span>5.5</span>
@@ -231,7 +260,8 @@
                 </div>
               </div>
               <div id="legendO2" class="hidden">
-                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #090d16, #1e3a8a, #0284c7, #38bdf8, #e0f2fe);"></div>
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80"
+                  style="background: linear-gradient(90deg, #090d16, #1e3a8a, #0284c7, #38bdf8, #e0f2fe);"></div>
                 <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
                   <span>0% (缺氧)</span>
                   <span>25%</span>
@@ -241,7 +271,8 @@
                 </div>
               </div>
               <div id="legendToxin" class="hidden">
-                <div class="h-2.5 w-full rounded-full border border-slate-700/80" style="background: linear-gradient(90deg, #090d16, #4c1d95, #9333ea, #e879f9, #fdf4ff);"></div>
+                <div class="h-2.5 w-full rounded-full border border-slate-700/80"
+                  style="background: linear-gradient(90deg, #090d16, #4c1d95, #9333ea, #e879f9, #fdf4ff);"></div>
                 <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
                   <span>0.00 (無毒)</span>
                   <span>0.25</span>
@@ -255,30 +286,13 @@
 
         </div>
 
-        <!-- 互動提示與游標探針資訊列 -->
-        <div class="mt-5 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-3 text-slate-400">
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
-              <span>按住滑鼠/手指拖曳可<strong class="text-slate-200 font-medium">連續畫線接種（無數量上限）</strong></span>
-            </span>
-            <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-800">
-              <span class="text-[11px] text-slate-400">畫筆粗細</span>
-              <input id="paramBrush" type="range" min="1.0" max="6.0" step="0.5" value="2.2" class="w-16" />
-              <span id="valBrush" class="font-mono text-[11px] text-sky-400 font-semibold">2.2</span>
-            </div>
-          </div>
-          <div id="probeReadout" class="font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
-            游標探針：將滑鼠移至培養皿內檢視局部數值
-          </div>
-        </div>
       </div>
 
       <!-- 演化時間軸快照列 (對應原 Python Matplotlib 6 張子圖) -->
       <div class="card">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
-            <h3 class="text-sm font-semibold text-slate-100">時間演化快照序列 (Snapshots)</h3>
+            <h3 class="text-sm font-semibold text-slate-100">快照</h3>
             <span class="text-[11px] text-slate-400">自動每 200 steps 擷取 (step 0 ~ 1200+)</span>
           </div>
           <button id="btnCaptureSnapshot" class="btn">
@@ -299,17 +313,17 @@
       <!-- 即時遙測統計與趨勢圖 -->
       <div class="card">
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-semibold text-slate-100">即時培養皿遙測 (Telemetry)</h3>
+          <h3 class="text-sm font-semibold text-slate-100">狀態監測</h3>
           <span class="text-[11px] font-mono text-slate-400">R = 70 · N = 160×160</span>
         </div>
 
         <div class="grid grid-cols-3 gap-2 mb-3">
           <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] text-slate-400">總生物量 ∫b dA</div>
+            <div class="text-[10px] text-slate-400">總生物量</div>
             <div id="metricTotalBiomass" class="font-mono text-sm font-bold text-amber-400 mt-0.5">0.0</div>
           </div>
           <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] text-slate-400">平均營養濃度 c̄</div>
+            <div class="text-[10px] text-slate-400">平均營養濃度</div>
             <div id="metricMeanNutrient" class="font-mono text-sm font-bold text-teal-400 mt-0.5">1.000</div>
           </div>
           <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
@@ -332,7 +346,7 @@
       <div class="card flex-1 flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between mb-3">
-            <h3 class="text-sm font-semibold text-slate-100">環境與選定菌種專屬參數設定</h3>
+            <h3 class="text-sm font-semibold text-slate-100">參數設定</h3>
             <button id="btnResetParams" class="btn btn-danger">
               重設該菌預設值
             </button>
@@ -345,7 +359,7 @@
               <div class="flex items-center justify-between border-b border-amber-500/20 pb-1.5">
                 <span class="text-amber-300 font-semibold flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-                  1. 全域環境因子與基質條件
+                  外部環境參數
                 </span>
                 <span class="text-[10px] font-mono text-amber-400/80">Global Environment</span>
               </div>
@@ -393,7 +407,8 @@
                     <label for="paramS" class="text-amber-100/90">基質營養補充率 $s$</label>
                     <span id="valS" class="font-mono text-amber-300 font-semibold">0.0010</span>
                   </div>
-                  <input id="paramS" type="range" min="0.0000" max="0.0050" step="0.0002" value="0.0010" class="w-full" />
+                  <input id="paramS" type="range" min="0.0000" max="0.0050" step="0.0002" value="0.0010"
+                    class="w-full" />
                 </div>
                 <div>
                   <div class="flex justify-between mb-1">
@@ -410,9 +425,10 @@
               <div class="flex items-center justify-between border-b border-sky-500/20 pb-1.5">
                 <span class="text-sky-300 font-semibold flex items-center gap-1.5">
                   <span id="editingSpeciesDot" class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
-                  2. 菌種識別與生理代謝屬性
+                  細菌生長參數
                 </span>
-                <span id="fitnessBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                <span id="fitnessBadge"
+                  class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
                   平均適應度 $\bar{E}_k = \mathbf{1.00}$
                 </span>
               </div>
@@ -420,7 +436,8 @@
               <!-- 菌種名稱編輯與調色盤選擇器 -->
               <div class="bg-slate-950/60 p-2 rounded-lg border border-sky-500/20 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                  <input id="inputSpeciesName" type="text" value="大腸桿菌 E. coli" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-sky-100 font-semibold focus:outline-none focus:border-sky-400 flex-1" />
+                  <input id="inputSpeciesName" type="text" value="大腸桿菌 E. coli"
+                    class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-sky-100 font-semibold focus:outline-none focus:border-sky-400 flex-1" />
                   <button id="btnDeleteSpecies" class="btn btn-danger" title="刪除此菌種">
                     刪除
                   </button>
@@ -433,7 +450,8 @@
                 </div>
               </div>
 
-              <div id="fitnessBreakdown" class="text-[10px] font-mono text-sky-200/80 flex flex-wrap justify-between gap-1 bg-slate-950/60 px-2 py-1 rounded-lg border border-sky-500/20">
+              <div id="fitnessBreakdown"
+                class="text-[10px] font-mono text-sky-200/80 flex flex-wrap justify-between gap-1 bg-slate-950/60 px-2 py-1 rounded-lg border border-sky-500/20">
                 <span>$f_T$: <strong id="fitT" class="text-sky-300">1.00</strong></span>
                 <span>$\bar{f}_{\text{pH}}$: <strong id="fitPH" class="text-sky-300">1.00</strong></span>
                 <span>$\bar{f}_{O_2}$: <strong id="fitO2" class="text-sky-300">1.00</strong></span>
@@ -480,10 +498,12 @@
               <!-- 細菌微幅 pH 調節能力 alpha_pH -->
               <div>
                 <div class="flex justify-between mb-1">
-                  <label for="paramAlphaPH" class="text-sky-100/90">pH 調節能力 $\alpha_{\text{pH},k}$ <span class="text-[10px] text-sky-300/70">(負=產酸 / 正=產鹼)</span></label>
+                  <label for="paramAlphaPH" class="text-sky-100/90">pH 調節能力 $\alpha_{\text{pH},k}$ <span
+                      class="text-[10px] text-sky-300/70">(負=產酸 / 正=產鹼)</span></label>
                   <span id="valAlphaPH" class="font-mono text-sky-300 font-semibold">-0.004</span>
                 </div>
-                <input id="paramAlphaPH" type="range" min="-0.030" max="0.030" step="0.002" value="-0.004" class="w-full" />
+                <input id="paramAlphaPH" type="range" min="-0.030" max="0.030" step="0.002" value="-0.004"
+                  class="w-full" />
               </div>
 
               <!-- 毒素分泌速率 p_T & 毒素敏感度 gamma_T -->
@@ -493,14 +513,16 @@
                     <label for="paramToxinProd" class="text-sky-100/90">毒素分泌率 $p_{T,k}$</label>
                     <span id="valToxinProd" class="font-mono text-sky-300 font-semibold">0.000</span>
                   </div>
-                  <input id="paramToxinProd" type="range" min="0.000" max="0.030" step="0.001" value="0.000" class="w-full" />
+                  <input id="paramToxinProd" type="range" min="0.000" max="0.030" step="0.001" value="0.000"
+                    class="w-full" />
                 </div>
                 <div>
                   <div class="flex justify-between mb-1">
                     <label for="paramToxinSens" class="text-sky-100/90">受毒素影響度 $\gamma_{T,k}$</label>
                     <span id="valToxinSens" class="font-mono text-sky-300 font-semibold">0.035</span>
                   </div>
-                  <input id="paramToxinSens" type="range" min="0.000" max="0.080" step="0.002" value="0.035" class="w-full" />
+                  <input id="paramToxinSens" type="range" min="0.000" max="0.080" step="0.002" value="0.035"
+                    class="w-full" />
                 </div>
               </div>
 
@@ -555,7 +577,7 @@
               <div class="flex items-center justify-between border-b border-emerald-500/20 pb-1.5">
                 <span class="text-emerald-300 font-semibold flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                  3. 該菌移動、聚集與獨立相分離屬性
+                  細菌移動參數
                 </span>
                 <span class="text-[10px] font-mono text-emerald-400/80">Per-Species Phase Flux</span>
               </div>
@@ -596,62 +618,85 @@
                 </div>
               </div>
             </div>
-
           </div>
         </div>
-
-        <!-- 可摺疊 LaTeX 數學模型方程式參考卡片 (兩大部分：第 k 種細菌演化方程式 + 微環境場演化) -->
-        <details class="mt-4 pt-3 border-t border-slate-800/80 group" open>
-          <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-200 hover:text-sky-400 transition select-none">
-            <span class="flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M4 19h16M4 5h16M9 5l6 14M15 5L9 19"/>
-              </svg>
-              多菌種競爭耦合偏微分方程式
-            </span>
-            <span class="text-[10px] font-mono text-slate-400 group-open:rotate-180 transition-transform">▼</span>
-          </summary>
-          <div class="mt-2.5 bg-slate-950/85 border border-slate-800/90 rounded-xl p-3 text-[11px] text-slate-200 space-y-3 overflow-x-auto">
-            <!-- 第一部分：第 k 種細菌演化方程式 -->
-            <div>
-              <div class="text-sky-400 font-semibold mb-1.5">第一部分：第 $k$ 種細菌演化方程式（$\phi_k = b_k / K$）</div>
-              <div class="py-1">
-                $$\begin{aligned}
-                \frac{\partial b_k}{\partial t} &= \underbrace{\mu_k(c)\, E_k(x,y)\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \left(1 + \sigma_{\eta,k}\sqrt{\Delta t}\,\eta_k\right)}_{\text{環境加權生長}} \\
-                &\quad + \underbrace{D_{b,k}^{\text{eff}} \nabla^2 b_k}_{\text{濕度調節擴散}} - \underbrace{\nabla \cdot \left[\chi_k\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \nabla b_k\right]}_{\text{自我聚集}} \\
-                &\quad + \underbrace{\nabla \cdot \left\{M_{\text{ch},k} \phi_k \nabla \Big[2\phi_k(1-\phi_k)(1-2\phi_k) - \kappa_{\text{ch},k}\nabla^2\phi_k\Big]\right\}}_{\text{相分離}} \\
-                &\quad - \underbrace{d\big(1 - E_k(x,y)\big)\,b_k}_{\text{逆境衰亡}} - \underbrace{\gamma_{T,k} T \, b_k}_{\text{毒殺}}
-                \end{aligned}$$
-              </div>
-              <div class="text-[10px] text-slate-400 mt-1">
-                其中 $\mu_k(c) = \dfrac{\mu_{\max,k}\,c}{K_{c,k} + c}$，環境適應度 $E_k(x,y) = f_T(T)\,f_{\text{pH},k}(\text{pH})\,f_{O_2,k}(O_2)\,f_H(H)$。
-              </div>
-            </div>
-
-            <!-- 第二部分：微環境場演化（養分、酸鹼、含氧、毒素） -->
-            <div class="border-t border-slate-800/70 pt-2.5">
-              <div class="text-amber-400 font-semibold mb-1.5">第二部分：微環境場演化（養分、酸鹼、含氧、毒素）</div>
-              <div class="py-1 space-y-2">
-                <div>
-                  <div class="text-[10px] text-teal-300/90 font-medium">1. 養分濃度場 $c(x,y,t)$：</div>
-                  $$\frac{\partial c}{\partial t} = \underbrace{D_c \nabla^2 c}_{\text{養分擴散}} - \sum_{k=1}^{M} \underbrace{q_k\,\mu_k(c)\,E_k(x,y)\,b_k}_{\text{多菌種共同消耗}} + \underbrace{s(1 - c)}_{\text{基質補充}}$$
-                </div>
-                <div>
-                  <div class="text-[10px] text-emerald-300/90 font-medium">2. 酸鹼度場 $\text{pH}(x,y,t)$：</div>
-                  $$\frac{\partial (\text{pH})}{\partial t} = \underbrace{D_{\text{pH}} \nabla^2 (\text{pH})}_{\text{離子擴散}} + \sum_{k=1}^{M} \underbrace{\alpha_{\text{pH},k} \frac{c}{K_{c,k} + c} b_k}_{\text{代謝產酸/產鹼}} + \underbrace{\beta_{\text{buf}} (\text{pH}_{\text{env}} - \text{pH})}_{\text{緩衝液平衡}}$$
-                </div>
-                <div>
-                  <div class="text-[10px] text-sky-300/90 font-medium">3. 含氧量場 $O_2(x,y,t)$：</div>
-                  $$\frac{\partial O_2}{\partial t} = \underbrace{D_{O_2} \nabla^2 O_2}_{\text{氧氣擴散}} - \sum_{k=1}^{M} \underbrace{q_{O_2,k} \frac{c}{K_{c,k} + c} \frac{O_2}{5 + O_2} b_k}_{\text{好氧呼吸消耗}} + \underbrace{k_{La} (O_{2,\text{env}} - O_2)}_{\text{空氣溶氧補充}}$$
-                </div>
-                <div>
-                  <div class="text-[10px] text-purple-300/90 font-medium">4. 抗菌毒素場 $T(x,y,t)$：</div>
-                  $$\frac{\partial T}{\partial t} = \underbrace{D_T \nabla^2 T}_{\text{毒素擴散}} + \sum_{k=1}^{M} \underbrace{p_{T,k} \frac{c}{K_{c,k} + c} b_k}_{\text{毒素分泌}} - \underbrace{\lambda_T T}_{\text{自然降解}}$$
-                </div>
-              </div>
-            </div>
+      </div>
+      <div class="card flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-slate-100">方程式</h3>
           </div>
-        </details>
+          <!-- 可摺疊 LaTeX 數學模型方程式參考卡片 (兩大部分：第 k 種細菌演化方程式 + 微環境場演化) -->
+          <details class="group" open>
+            <summary
+              class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-200 hover:text-sky-400 transition select-none">
+              <span class="flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2">
+                  <path d="M4 19h16M4 5h16M9 5l6 14M15 5L9 19" />
+                </svg>
+                多菌種競爭耦合偏微分方程式
+              </span>
+              <span class="text-[10px] font-mono text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div
+              class="mt-2.5 bg-slate-950/85 border border-slate-800/90 rounded-xl p-3 text-[11px] text-slate-200 space-y-3 overflow-x-auto">
+              <!-- 第一部分：第 k 種細菌演化方程式 -->
+              <div>
+                <div class="text-sky-400 font-semibold mb-1.5">第一部分：第 $k$ 種細菌演化方程式（$\phi_k = b_k / K$）</div>
+                <div class="py-1">
+                  $$\begin{aligned}
+                  \frac{\partial b_k}{\partial t} &= \underbrace{\mu_k(c)\, E_k(x,y)\, b_k \left(1 -
+                  \frac{b_{\text{tot}}}{K}\right)_+ \left(1 + \sigma_{\eta,k}\sqrt{\Delta
+                  t}\,\eta_k\right)}_{\text{環境加權生長}} \\
+                  &\quad + \underbrace{D_{b,k}^{\text{eff}} \nabla^2 b_k}_{\text{濕度調節擴散}} - \underbrace{\nabla \cdot
+                  \left[\chi_k\, b_k \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \nabla b_k\right]}_{\text{自我聚集}} \\
+                  &\quad + \underbrace{\nabla \cdot \left\{M_{\text{ch},k} \phi_k \nabla
+                  \Big[2\phi_k(1-\phi_k)(1-2\phi_k) - \kappa_{\text{ch},k}\nabla^2\phi_k\Big]\right\}}_{\text{相分離}} \\
+                  &\quad - \underbrace{d\big(1 - E_k(x,y)\big)\,b_k}_{\text{逆境衰亡}} - \underbrace{\gamma_{T,k} T \,
+                  b_k}_{\text{毒殺}}
+                  \end{aligned}$$
+                </div>
+                <div class="text-[10px] text-slate-400 mt-1">
+                  其中 $\mu_k(c) = \dfrac{\mu_{\max,k}\,c}{K_{c,k} + c}$，環境適應度 $E_k(x,y) =
+                  f_T(T)\,f_{\text{pH},k}(\text{pH})\,f_{O_2,k}(O_2)\,f_H(H)$。
+                </div>
+              </div>
+
+              <!-- 第二部分：微環境場演化（養分、酸鹼、含氧、毒素） -->
+              <div class="border-t border-slate-800/70 pt-2.5">
+                <div class="text-amber-400 font-semibold mb-1.5">第二部分：微環境場演化（養分、酸鹼、含氧、毒素）</div>
+                <div class="py-1 space-y-2">
+                  <div>
+                    <div class="text-[10px] text-teal-300/90 font-medium">1. 養分濃度場 $c(x,y,t)$：</div>
+                    $$\frac{\partial c}{\partial t} = \underbrace{D_c \nabla^2 c}_{\text{養分擴散}} - \sum_{k=1}^{M}
+                    \underbrace{q_k\,\mu_k(c)\,E_k(x,y)\,b_k}_{\text{多菌種共同消耗}} + \underbrace{s(1 - c)}_{\text{基質補充}}$$
+                  </div>
+                  <div>
+                    <div class="text-[10px] text-emerald-300/90 font-medium">2. 酸鹼度場 $\text{pH}(x,y,t)$：</div>
+                    $$\frac{\partial (\text{pH})}{\partial t} = \underbrace{D_{\text{pH}} \nabla^2
+                    (\text{pH})}_{\text{離子擴散}} + \sum_{k=1}^{M} \underbrace{\alpha_{\text{pH},k} \frac{c}{K_{c,k} + c}
+                    b_k}_{\text{代謝產酸/產鹼}} + \underbrace{\beta_{\text{buf}} (\text{pH}_{\text{env}} -
+                    \text{pH})}_{\text{緩衝液平衡}}$$
+                  </div>
+                  <div>
+                    <div class="text-[10px] text-sky-300/90 font-medium">3. 含氧量場 $O_2(x,y,t)$：</div>
+                    $$\frac{\partial O_2}{\partial t} = \underbrace{D_{O_2} \nabla^2 O_2}_{\text{氧氣擴散}} -
+                    \sum_{k=1}^{M} \underbrace{q_{O_2,k} \frac{c}{K_{c,k} + c} \frac{O_2}{5 + O_2}
+                    b_k}_{\text{好氧呼吸消耗}} + \underbrace{k_{La} (O_{2,\text{env}} - O_2)}_{\text{空氣溶氧補充}}$$
+                  </div>
+                  <div>
+                    <div class="text-[10px] text-purple-300/90 font-medium">4. 抗菌毒素場 $T(x,y,t)$：</div>
+                    $$\frac{\partial T}{\partial t} = \underbrace{D_T \nabla^2 T}_{\text{毒素擴散}} + \sum_{k=1}^{M}
+                    \underbrace{p_{T,k} \frac{c}{K_{c,k} + c} b_k}_{\text{毒素分泌}} - \underbrace{\lambda_T
+                    T}_{\text{自然降解}}$$
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
       </div>
 
     </aside>
@@ -691,9 +736,9 @@
       { name: '乳酸琥珀黃', hex: '#fbbf24', rgb: [251, 191, 36] },
       { name: '綠膿螢光紫', hex: '#c084fc', rgb: [192, 132, 252] },
       { name: '葡萄珊瑚紅', hex: '#fb7185', rgb: [251, 113, 133] },
-      { name: '霓虹洋紅',   hex: '#f472b6', rgb: [244, 114, 182] },
+      { name: '霓虹洋紅', hex: '#f472b6', rgb: [244, 114, 182] },
       { name: '青檸萊姆綠', hex: '#a3e635', rgb: [163, 230, 53] },
-      { name: '烈焰亮橘',   hex: '#fb923c', rgb: [251, 146, 60] },
+      { name: '烈焰亮橘', hex: '#fb923c', rgb: [251, 146, 60] },
       { name: '深海電光藍', hex: '#60a5fa', rgb: [96, 165, 250] },
       { name: '冰晶薄荷青', hex: '#2dd4bf', rgb: [45, 212, 191] }
     ];
@@ -1369,7 +1414,7 @@
           if (renderMode === 'inferno' || numS === 0) {
             const normB = Math.min(255, Math.max(0, Math.round((bVal / K) * 255)));
             const lutIdx = normB * 3;
-            dataB[pIdx]     = INFERNO_LUT[lutIdx];
+            dataB[pIdx] = INFERNO_LUT[lutIdx];
             dataB[pIdx + 1] = INFERNO_LUT[lutIdx + 1];
             dataB[pIdx + 2] = INFERNO_LUT[lutIdx + 2];
             dataB[pIdx + 3] = 255;
@@ -1387,7 +1432,7 @@
                 }
               }
               const boost = Math.min(1.35, 0.22 + (bVal / K) * 0.95) / bVal;
-              dataB[pIdx]     = Math.min(255, Math.round(rAcc * boost));
+              dataB[pIdx] = Math.min(255, Math.round(rAcc * boost));
               dataB[pIdx + 1] = Math.min(255, Math.round(gAcc * boost));
               dataB[pIdx + 2] = Math.min(255, Math.round(bAcc * boost));
             } else {
@@ -1399,28 +1444,28 @@
           if (rightEnvView === 'nutrient') {
             const normC = Math.min(255, Math.max(0, Math.round(cVal * 255)));
             const cLutIdx = normC * 3;
-            dataC[pIdx]     = VIRIDIS_LUT[cLutIdx];
+            dataC[pIdx] = VIRIDIS_LUT[cLutIdx];
             dataC[pIdx + 1] = VIRIDIS_LUT[cLutIdx + 1];
             dataC[pIdx + 2] = VIRIDIS_LUT[cLutIdx + 2];
             dataC[pIdx + 3] = 255;
           } else if (rightEnvView === 'ph') {
             const normPH = Math.min(255, Math.max(0, Math.round(((localPHField[simIdx] - 4.0) / 6.0) * 255)));
             const phLutIdx = normPH * 3;
-            dataC[pIdx]     = PH_LUT[phLutIdx];
+            dataC[pIdx] = PH_LUT[phLutIdx];
             dataC[pIdx + 1] = PH_LUT[phLutIdx + 1];
             dataC[pIdx + 2] = PH_LUT[phLutIdx + 2];
             dataC[pIdx + 3] = 255;
           } else if (rightEnvView === 'o2') {
             const normO2 = Math.min(255, Math.max(0, Math.round((localO2Field[simIdx] / 100.0) * 255)));
             const o2LutIdx = normO2 * 3;
-            dataC[pIdx]     = O2_LUT[o2LutIdx];
+            dataC[pIdx] = O2_LUT[o2LutIdx];
             dataC[pIdx + 1] = O2_LUT[o2LutIdx + 1];
             dataC[pIdx + 2] = O2_LUT[o2LutIdx + 2];
             dataC[pIdx + 3] = 255;
           } else {
             const normTox = Math.min(255, Math.max(0, Math.round(toxinField[simIdx] * 255)));
             const toxLutIdx = normTox * 3;
-            dataC[pIdx]     = TOXIN_LUT[toxLutIdx];
+            dataC[pIdx] = TOXIN_LUT[toxLutIdx];
             dataC[pIdx + 1] = TOXIN_LUT[toxLutIdx + 1];
             dataC[pIdx + 2] = TOXIN_LUT[toxLutIdx + 2];
             dataC[pIdx + 3] = 255;
@@ -1642,7 +1687,7 @@
       if (badge) {
         badge.innerHTML = `平均適應度 $\\bar{E}_k = \\mathbf{${meanE.toFixed(2)}}$`;
         if (window.renderMathInElement) {
-          renderMathInElement(badge, { delimiters: [{left: '$', right: '$', display: false}] });
+          renderMathInElement(badge, { delimiters: [{ left: '$', right: '$', display: false }] });
         }
       }
     }
@@ -1988,4 +2033,5 @@
     };
   </script>
 </body>
+
 </html>
