@@ -27,7 +27,7 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-title"><span>多菌種模擬器</span><span class="brand-tag">大腸桿菌、枯草桿菌、乳酸桿菌、綠膿桿菌、金黃色葡萄球菌 +</span></div>
+        <div class="brand-title"><span>多菌種模擬器</span><span class="brand-tag">可調整模型各參數，預設：大腸桿菌、枯草桿菌、乳酸桿菌、綠膿桿菌、金黃色葡萄球菌</span></div>
         <div class="brand-sub">多種細菌和環境的交互作用</div>
       </div>
       <div class="header-metrics">
@@ -102,9 +102,29 @@
       </div>
 
       <!-- 菌種選擇與接種畫筆工具列 -->
+
+
       <div class="card flex flex-col gap-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
+        <h3 class="text-sm font-semibold text-slate-100">畫筆</h3>
+        <!-- 動態菌種選擇按鈕列 -->
+        <div id="speciesSelectorBar" class="flex flex-wrap items-center gap-2">
+          <!-- 由 JS 動態生成菌種按鈕 -->
+        </div>
+        <!-- 互動提示與游標探針資訊列 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3 text-slate-400">
+            <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-800">
+              <span class="text-[11px] text-slate-400">畫筆粗細</span>
+              <input id="paramBrush" type="range" min="1.0" max="6.0" step="0.5" value="2.2" class="w-16" />
+              <span id="valBrush" class="font-mono text-[11px] text-sky-400 font-semibold">2.2</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card flex flex-col gap-2.5">
+        <h3 class="text-sm font-semibold text-slate-100">其它動作</h3>
+        <div class="flex flex-wrap items-center gap-2">
             <button id="btnScatterDots" class="btn" title="在培養皿內隨機疊加點狀菌落（可連續點擊）">
               <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
                 <circle cx="7" cy="8" r="2.2" />
@@ -130,29 +150,7 @@
             <button id="btnAddSpecies" class="btn">
               + 新增自訂菌種
             </button>
-          </div>
         </div>
-
-        <!-- 動態菌種選擇按鈕列 -->
-        <div id="speciesSelectorBar" class="flex flex-wrap items-center gap-2">
-          <!-- 由 JS 動態生成菌種按鈕 -->
-        </div>
-
-        <!-- 互動提示與游標探針資訊列 -->
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-3 text-slate-400">
-            <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-800">
-              <span class="text-[11px] text-slate-400">畫筆粗細</span>
-              <input id="paramBrush" type="range" min="1.0" max="6.0" step="0.5" value="2.2" class="w-16" />
-              <span id="valBrush" class="font-mono text-[11px] text-sky-400 font-semibold">2.2</span>
-            </div>
-          </div>
-          <div id="probeReadout"
-            class="font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
-            游標探針：將滑鼠移至培養皿內檢視局部數值
-          </div>
-        </div>
-
       </div>
 
       <!-- 雙培養皿主畫布區 -->
@@ -285,6 +283,13 @@
           </div>
 
         </div>
+        <div class="flex justify-end">
+          <div id="probeReadout"
+            class="w-fit max-w-full font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
+            游標探針：將滑鼠移至培養皿內檢視局部數值
+          </div>
+        </div>
+
 
       </div>
 
@@ -355,14 +360,15 @@
           <div class="space-y-4 text-xs">
 
             <!-- 分類一：環境因子與基質條件 (統一琥珀金色系 amber) -->
-            <div class="p-3 rounded-xl bg-amber-950/15 border border-amber-500/25 space-y-2.5">
-              <div class="flex items-center justify-between border-b border-amber-500/20 pb-1.5">
+            <details class="p-3 rounded-xl bg-amber-950/15 border border-amber-500/25 space-y-2.5 group">
+              <summary class="flex items-center justify-between border-b border-amber-500/20 pb-1.5 cursor-pointer list-none select-none">
                 <span class="text-amber-300 font-semibold flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-amber-400"></span>
                   外部環境參數
                 </span>
                 <span class="text-[10px] font-mono text-amber-400/80">Global Environment</span>
-              </div>
+                <span class="text-[10px] font-mono text-amber-300/80 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
 
               <!-- 環境溫度 T & 環境基準 pH_env -->
               <div class="grid grid-cols-2 gap-2.5">
@@ -418,11 +424,11 @@
                   <input id="paramDc" type="range" min="0.05" max="0.80" step="0.01" value="0.35" class="w-full" />
                 </div>
               </div>
-            </div>
+            </details>
 
             <!-- 分類二：選定菌種之識別、顏色與生理代謝屬性 (統一晴空藍色系 sky) -->
-            <div class="p-3 rounded-xl bg-sky-950/15 border border-sky-500/25 space-y-2.5">
-              <div class="flex items-center justify-between border-b border-sky-500/20 pb-1.5">
+            <details class="p-3 rounded-xl bg-sky-950/15 border border-sky-500/25 space-y-2.5 group">
+              <summary class="flex items-center justify-between border-b border-sky-500/20 pb-1.5 cursor-pointer list-none select-none">
                 <span class="text-sky-300 font-semibold flex items-center gap-1.5">
                   <span id="editingSpeciesDot" class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
                   細菌生長參數
@@ -431,7 +437,8 @@
                   class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
                   平均適應度 $\bar{E}_k = \mathbf{1.00}$
                 </span>
-              </div>
+                <span class="text-[10px] font-mono text-sky-300/80 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
 
               <!-- 菌種名稱編輯與調色盤選擇器 -->
               <div class="bg-slate-950/60 p-2 rounded-lg border border-sky-500/20 space-y-2">
@@ -570,17 +577,18 @@
                 </div>
                 <input id="paramColonies" type="range" min="1" max="24" step="1" value="8" class="w-full" />
               </div>
-            </div>
+            </details>
 
             <!-- 分類三：選定菌種之移動、聚集與獨立相分離屬性 (統一翡翠綠色系 emerald) -->
-            <div class="p-3 rounded-xl bg-emerald-950/15 border border-emerald-500/25 space-y-2.5">
-              <div class="flex items-center justify-between border-b border-emerald-500/20 pb-1.5">
+            <details class="p-3 rounded-xl bg-emerald-950/15 border border-emerald-500/25 space-y-2.5 group">
+              <summary class="flex items-center justify-between border-b border-emerald-500/20 pb-1.5 cursor-pointer list-none select-none">
                 <span class="text-emerald-300 font-semibold flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
                   細菌移動參數
                 </span>
                 <span class="text-[10px] font-mono text-emerald-400/80">Per-Species Phase Flux</span>
-              </div>
+                <span class="text-[10px] font-mono text-emerald-300/80 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
 
               <!-- Db & chi -->
               <div class="grid grid-cols-2 gap-2.5">
@@ -617,7 +625,7 @@
                   <input id="paramChKappa" type="range" min="0.10" max="1.60" step="0.05" value="0.70" class="w-full" />
                 </div>
               </div>
-            </div>
+            </details>
           </div>
         </div>
       </div>
@@ -627,7 +635,7 @@
             <h3 class="text-sm font-semibold text-slate-100">方程式</h3>
           </div>
           <!-- 可摺疊 LaTeX 數學模型方程式參考卡片 (兩大部分：第 k 種細菌演化方程式 + 微環境場演化) -->
-          <details class="group" open>
+          <details class="group">
             <summary
               class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-200 hover:text-sky-400 transition select-none">
               <span class="flex items-center gap-1.5">
@@ -665,7 +673,7 @@
 
               <!-- 第二部分：微環境場演化（養分、酸鹼、含氧、毒素） -->
               <div class="border-t border-slate-800/70 pt-2.5">
-                <div class="text-amber-400 font-semibold mb-1.5">第二部分：微環境場演化（養分、酸鹼、含氧、毒素）</div>
+                <div class="text-amber-400 font-semibold mb-1.5">第二部分：微環境場演化</div>
                 <div class="py-1 space-y-2">
                   <div>
                     <div class="text-[10px] text-teal-300/90 font-medium">1. 養分濃度場 $c(x,y,t)$：</div>
@@ -1610,7 +1618,7 @@
         const isSelected = idx === selectedSpeciesIdx;
         const btn = document.createElement('button');
         btn.className = isSelected
-          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-white border-2 transition flex items-center gap-1.5 shadow'
+          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-black border-2 transition flex items-center gap-1.5 shadow'
           : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition flex items-center gap-1.5';
         if (isSelected) {
           btn.style.borderColor = sp.colorHex;

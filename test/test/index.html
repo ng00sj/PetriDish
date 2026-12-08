@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>細菌生長模擬器</title>
+  <title>培養皿細菌生長模擬器</title>
   <link rel="stylesheet" href="shared/app.css">
   <style>
     html, body {
@@ -73,9 +73,9 @@
     <span class="site">細菌生長模擬器</span>
     <a href="#single">單菌模擬器</a>
     <a href="#multi">多菌模擬器</a>
-    <a href="#penicillin">盤尼西林</a>
-    <a href="#drought">乾旱逆境</a>
-    <a href="#compete">大腸桿菌 × 乳酸桿菌</a>
+    <a href="#compete">現象一：pH 值調節</a>
+    <a href="#penicillin">現象二：盤尼西林</a>
+    <a href="#drought">現象三：乾旱逆境</a>
   </nav>
   <iframe id="view" title="模擬器"></iframe>
 
@@ -89,9 +89,9 @@
     var PAGES = {
       single:     { title: '單菌模擬器',            file: 'single.html' },
       multi:      { title: '多菌模擬器',            file: 'multi.html' },
-      penicillin: { title: '盤尼西林',              file: 'penicillin.html' },
-      drought:    { title: '乾旱逆境',              file: 'drought.html' },
-      compete:    { title: '大腸桿菌 × 乳酸桿菌',   file: 'compete.html' }
+      penicillin: { title: '盤尼西林．抑菌環的產生',              file: 'penicillin.html' },
+      drought:    { title: '乾旱逆境．雙菌競爭',              file: 'drought.html' },
+      compete:    { title: 'pH 值調節．雙菌競爭',   file: 'compete.html' }
     };
     var DEFAULT_PAGE = 'single';
     var SITE_TITLE = '細菌生長模擬器';

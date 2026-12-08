@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>細菌菌落反應擴散模擬器 | Reaction-Diffusion Petri Dish</title>
+  <title>單菌模擬器</title>
 
   <!-- 外部函式庫 -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -25,8 +25,8 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-title"><span>細菌菌落反應擴散模擬器</span><span class="brand-tag">2D PDE · No-Flux Neumann</span></div>
-        <div class="brand-sub">單一菌種生長模擬器</div>
+        <div class="brand-title"><span>單菌模擬器</span><span class="brand-tag">可調整模型各參數</span></div>
+        <div class="brand-sub">單一菌種和環境的交互作用</div>
       </div>
       <div class="header-metrics">
         <span class="metric-pill">STEP <strong id="statStep">0</strong></span>
@@ -61,20 +61,6 @@
             <span>單步 (+10)</span>
           </button>
 
-          <button id="btnScatterDots" class="btn" title="在培養皿內隨機疊加點狀菌落（可連續點擊）">
-            <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="7" cy="8" r="2.2"/><circle cx="16" cy="7" r="1.8"/><circle cx="12" cy="13" r="2.5"/><circle cx="7" cy="17" r="1.7"/><circle cx="17" cy="16" r="2.1"/>
-            </svg>
-            <span>點撒菌</span>
-          </button>
-
-          <button id="btnScatterStreaks" class="btn" title="在培養皿內隨機疊加條狀抹菌（可連續點擊）">
-            <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <path d="M5 9c4-3 10-3 14 0"/><path d="M4 13c5-2.5 11-2.5 16 0"/><path d="M6 17c3.5-2 8.5-2 12 0"/>
-            </svg>
-            <span>條狀抹菌</span>
-          </button>
-
           <button id="btnClear" class="btn btn-danger" title="清空菌落並補滿營養鹽">
             <svg class="w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
@@ -100,31 +86,59 @@
           <!-- 生物量色彩模式切換 -->
           <div class="seg-group">
             <button id="modeInferno" class="seg-btn active">
-              密度圖
+              總密度
             </button>
             <button id="modeStrains" class="seg-btn">
-              多株領地分色圖
+              菌株分色
             </button>
           </div>
         </div>
       </div>
 
-      <!-- 形態發生預設列 -->
-      <div class="card flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          預設模式（參數皆可透過下方拉桿條整）：
-        </span>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="presetLowAgg" class="preset-btn btn on">
-            1. 低度聚集 (Low Aggregation)
-          </button>
-          <button id="presetMedAgg" class="preset-btn btn">
-            2. 中度聚集 (Medium Aggregation)
-          </button>
-          <button id="presetHighAgg" class="preset-btn btn">
-            3. 高度聚集 (High Aggregation)
-          </button>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card flex flex-col gap-2.5">
+          <h3 class="text-sm font-semibold text-slate-100">畫筆</h3>
+          <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-800 w-fit">
+            <span class="text-[11px] text-slate-400">粗細</span>
+            <input id="paramBrush" type="range" min="1.0" max="6.0" step="0.5" value="2.2" class="w-16" />
+            <span id="valBrush" class="font-mono text-[11px] text-sky-400 font-semibold">2.2</span>
+          </div>
+        </div>
+
+        <div class="card flex flex-col gap-2.5">
+          <h3 class="text-sm font-semibold text-slate-100">其它動作</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnScatterDots" class="btn" title="在培養皿內隨機疊加點狀菌落（可連續點擊）">
+              <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="7" cy="8" r="2.2"/><circle cx="16" cy="7" r="1.8"/><circle cx="12" cy="13" r="2.5"/><circle cx="7" cy="17" r="1.7"/><circle cx="17" cy="16" r="2.1"/>
+              </svg>
+              <span>點撒菌</span>
+            </button>
+            <button id="btnScatterStreaks" class="btn" title="在培養皿內隨機疊加條狀抹菌（可連續點擊）">
+              <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M5 9c4-3 10-3 14 0"/><path d="M4 13c5-2.5 11-2.5 16 0"/><path d="M6 17c3.5-2 8.5-2 12 0"/>
+              </svg>
+              <span>條狀抹菌</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 菌落形態預設 -->
+      <div hidden>
+        <div class="card flex flex-col gap-2.5">
+          <h3 class="text-sm font-semibold text-slate-100">預設模式</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="presetLowAgg" class="preset-btn btn on">
+              低度聚集
+            </button>
+            <button id="presetMedAgg" class="preset-btn btn">
+              中度聚集
+            </button>
+            <button id="presetHighAgg" class="preset-btn btn">
+              高度聚集
+            </button>
+          </div>
         </div>
       </div>
 
@@ -138,7 +152,7 @@
               <div class="flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
                 <h2 class="text-sm font-semibold text-slate-100">
-                  細菌生物量 <span class="font-mono text-xs text-slate-400">b(x,y,t)</span>
+                  培養皿
                 </h2>
               </div>
               <span id="activeStrainsCount" class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
@@ -240,15 +254,10 @@
           <div class="flex flex-wrap items-center gap-3 text-slate-400">
             <span class="inline-flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
-              <span>按住滑鼠/手指拖曳可<strong class="text-slate-200 font-medium">連續畫線接種（無數量上限）</strong></span>
+              <span>按住滑鼠或手指拖曳培養皿即可接種</span>
             </span>
-            <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-800">
-              <span class="text-[11px] text-slate-400">畫筆粗細</span>
-              <input id="paramBrush" type="range" min="1.0" max="6.0" step="0.5" value="2.2" class="w-16" />
-              <span id="valBrush" class="font-mono text-[11px] text-sky-400 font-semibold">2.2</span>
-            </div>
           </div>
-          <div id="probeReadout" class="font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
+          <div id="probeReadout" class="w-fit max-w-full font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
             游標探針：將滑鼠移至培養皿內檢視局部數值
           </div>
         </div>
@@ -258,11 +267,11 @@
       <div class="card">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
-            <h3 class="text-sm font-semibold text-slate-100">時間演化快照序列 (Snapshots)</h3>
-            <span class="text-[11px] text-slate-400">自動每 200 steps 擷取 (step 0 ~ 1200+)</span>
+            <h3 class="text-sm font-semibold text-slate-100">快照</h3>
+            <span class="text-[11px] text-slate-400">每 200 步自動擷取</span>
           </div>
           <button id="btnCaptureSnapshot" class="btn">
-            + 手動擷取目前畫面
+            + 手動擷取
           </button>
         </div>
 
@@ -279,17 +288,16 @@
       <!-- 即時遙測統計與趨勢圖 -->
       <div class="card">
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-semibold text-slate-100">即時培養皿遙測 (Telemetry)</h3>
-          <span class="text-[11px] font-mono text-slate-400">R = 70 · N = 160×160</span>
+          <h3 class="text-sm font-semibold text-slate-100">狀態監測</h3>
         </div>
 
         <div class="grid grid-cols-3 gap-2 mb-3">
           <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] text-slate-400">總生物量 ∫b dA</div>
+            <div class="text-[10px] text-slate-400">總生物量</div>
             <div id="metricTotalBiomass" class="font-mono text-sm font-bold text-amber-400 mt-0.5">0.0</div>
           </div>
           <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] text-slate-400">平均營養濃度 c̄</div>
+            <div class="text-[10px] text-slate-400">平均營養濃度</div>
             <div id="metricMeanNutrient" class="font-mono text-sm font-bold text-teal-400 mt-0.5">1.000</div>
           </div>
           <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
@@ -312,7 +320,7 @@
       <div class="card flex-1 flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between mb-3">
-            <h3 class="text-sm font-semibold text-slate-100">環境因子與無因次 PDE 參數設定</h3>
+            <h3 class="text-sm font-semibold text-slate-100">參數設定</h3>
             <button id="btnResetParams" class="btn btn-danger">
               重設預設值
             </button>
@@ -321,14 +329,14 @@
           <div class="space-y-4 text-xs">
 
             <!-- 分類一：環境因子與基質條件 (統一琥珀金色系 amber) -->
-            <div class="p-3 rounded-xl bg-amber-950/15 border border-amber-500/25 space-y-2.5">
-              <div class="flex items-center justify-between border-b border-amber-500/20 pb-1.5">
+            <details class="p-3 rounded-xl bg-amber-950/15 border border-amber-500/25 space-y-2.5 group">
+              <summary class="flex items-center justify-between border-b border-amber-500/20 pb-1.5 cursor-pointer list-none select-none">
                 <span class="text-amber-300 font-semibold flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-                  1. 環境因子與基質條件
+                  外部環境參數
                 </span>
-                <span class="text-[10px] font-mono text-amber-400/80">Environment & Substrate</span>
-              </div>
+                <span class="text-[10px] font-mono text-amber-300/80 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
 
               <!-- 環境溫度 T & 環境基準 pH_env -->
               <div class="grid grid-cols-2 gap-2.5">
@@ -383,19 +391,20 @@
                   <input id="paramDc" type="range" min="0.05" max="0.80" step="0.01" value="0.35" class="w-full" />
                 </div>
               </div>
-            </div>
+            </details>
 
             <!-- 分類二：細菌生長、生理最適與代謝屬性 (統一晴空藍色系 sky) -->
-            <div class="p-3 rounded-xl bg-sky-950/15 border border-sky-500/25 space-y-2.5">
-              <div class="flex items-center justify-between border-b border-sky-500/20 pb-1.5">
+            <details class="p-3 rounded-xl bg-sky-950/15 border border-sky-500/25 space-y-2.5 group">
+              <summary class="flex items-center justify-between border-b border-sky-500/20 pb-1.5 cursor-pointer list-none select-none">
                 <span class="text-sky-300 font-semibold flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-                  2. 細菌生長、生理最適與代謝屬性
+                  細菌生長參數
                 </span>
                 <span id="fitnessBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
                   平均適應度 $\bar{E} = \mathbf{1.00}$
                 </span>
-              </div>
+                <span class="text-[10px] font-mono text-sky-300/80 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
 
               <div id="fitnessBreakdown" class="text-[10px] font-mono text-sky-200/80 flex flex-wrap justify-between gap-1 bg-slate-950/60 px-2 py-1 rounded-lg border border-sky-500/20">
                 <span>$f_T$: <strong id="fitT" class="text-sky-300">1.00</strong></span>
@@ -494,17 +503,17 @@
                 </div>
                 <input id="paramColonies" type="range" min="1" max="24" step="1" value="12" class="w-full" />
               </div>
-            </div>
+            </details>
 
             <!-- 分類三：細菌移動、聚集與相分離屬性 (統一翡翠綠色系 emerald) -->
-            <div class="p-3 rounded-xl bg-emerald-950/15 border border-emerald-500/25 space-y-2.5">
-              <div class="flex items-center justify-between border-b border-emerald-500/20 pb-1.5">
+            <details class="p-3 rounded-xl bg-emerald-950/15 border border-emerald-500/25 space-y-2.5 group">
+              <summary class="flex items-center justify-between border-b border-emerald-500/20 pb-1.5 cursor-pointer list-none select-none">
                 <span class="text-emerald-300 font-semibold flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                  3. 細菌移動、聚集與相分離屬性
+                  細菌移動參數
                 </span>
-                <span class="text-[10px] font-mono text-emerald-400/80">Motility & Phase Flux</span>
-              </div>
+                <span class="text-[10px] font-mono text-emerald-300/80 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
 
               <!-- Db & chi -->
               <div class="grid grid-cols-2 gap-2.5">
@@ -541,49 +550,72 @@
                   <input id="paramChKappa" type="range" min="0.10" max="1.60" step="0.05" value="0.60" class="w-full" />
                 </div>
               </div>
-            </div>
+            </details>
 
           </div>
         </div>
 
-        <!-- 可摺疊 LaTeX 數學模型方程式參考卡片 (含 \underbrace 逐項標記) -->
-        <details class="mt-4 pt-3 border-t border-slate-800/80 group" open>
+      </div>
+
+      <div class="card flex-1 flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold text-slate-100">方程式</h3>
+        </div>
+        <!-- 單菌模型的 LaTeX 方程式參考 -->
+        <details class="group">
           <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-200 hover:text-sky-400 transition select-none">
             <span class="flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M4 19h16M4 5h16M9 5l6 14M15 5L9 19"/>
               </svg>
-              模擬使用之偏微分方程式
+              單菌生長耦合偏微分方程式
             </span>
             <span class="text-[10px] font-mono text-slate-400 group-open:rotate-180 transition-transform">▼</span>
           </summary>
           <div class="mt-2.5 bg-slate-950/85 border border-slate-800/90 rounded-xl p-3 text-[11px] text-slate-200 space-y-3 overflow-x-auto">
             <div>
-              <div class="text-sky-400 font-semibold mb-1">1. 菌株生物量演化方程式 ($b_i$)：</div>
-              <div class="py-1">
-                $$\frac{\partial b_i}{\partial t} = \underbrace{D_b^{\text{eff}} \nabla^2 b_i}_{\text{濕度調節擴散}} - \underbrace{\nabla \cdot \left[\chi\, b_i \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \nabla b_{\text{tot}}\right]}_{\text{守恆體積填充聚集}} + \underbrace{\nabla \cdot \left(M_{\text{ch}} \frac{b_i}{b_{\text{tot}}} \nabla \mu_{\text{ch}}\right)}_{\text{Cahn-Hilliard 相分離}} + \underbrace{\mu(c)\, E(x,y)\, b_i \left(1 - \frac{b_{\text{tot}}}{K}\right)_+ \left(1 + \sigma_\eta\sqrt{\Delta t}\,\eta_i\right)}_{\text{局部環境加權隨機生長}} - \underbrace{d\big(1 - E(x,y)\big)\,b_i}_{\text{逆境衰亡}}$$
-              </div>
-            </div>
+              <div class="text-sky-400 font-semibold mb-1.5">單菌模型詳細方程式</div>
+              <div class="py-1 space-y-3">
+                <div>
+                  <div class="text-sky-300/90 font-medium mb-1">1. 菌落生物量演化方程式（$\phi = b_{\text{tot}} / K$）：</div>
+                  $$\begin{aligned}
+                  \frac{\partial b_i}{\partial t} &= \underbrace{\mu(c)\,E(x,y)\,b_i\left(1 - \frac{b_{\text{tot}}}{K}\right)_+
+                  \left(1 + \sigma_\eta\sqrt{\Delta t}\,\eta_i\right)}_{\text{環境加權隨機生長}} \\
+                  &\quad + \underbrace{D_b^{\text{eff}}\nabla^2 b_i}_{\text{濕度調節擴散}}
+                  - \underbrace{\nabla \cdot \left[\chi\,b_i\left(1 - \frac{b_{\text{tot}}}{K}\right)_+
+                  \nabla b_{\text{tot}}\right]}_{\text{守恆體積填充聚集}} \\
+                  &\quad + \underbrace{\nabla \cdot \left(M_{\text{ch}}\frac{b_i}{b_{\text{tot}}}\nabla \mu_{\text{ch}}\right)}_{\text{Cahn-Hilliard 相分離}}
+                  - \underbrace{d\big(1 - E(x,y)\big)b_i}_{\text{逆境衰亡}}
+                  \end{aligned}$$
+                  <div class="text-[10px] text-slate-400 mt-1">
+                    其中 $\mu(c) = \dfrac{\mu_{\max}c}{K_c + c}$，$\mu_{\text{ch}} = 2\phi(1-\phi)(1-2\phi) - \kappa_{\text{ch}}\nabla^2\phi$，
+                    $E(x,y) = f_T(T)f_{\text{pH}}(\text{pH}(x,y))f_{O_2}(O_2(x,y))f_H(H)$。
+                  </div>
+                </div>
 
-            <div class="border-t border-slate-800/70 pt-2">
-              <div class="text-amber-400 font-semibold mb-1">2. 局部酸鹼度 ($\text{pH}$) 與溶氧場 ($O_2$) 微環境演化：</div>
-              <div class="py-1 space-y-1">
-                $$\frac{\partial (\text{pH})}{\partial t} = \underbrace{D_{\text{pH}} \nabla^2 (\text{pH})}_{\text{離子擴散}} + \underbrace{\alpha_{\text{pH}} \, \frac{c}{K_c + c} \, b_{\text{tot}}}_{\text{代謝產酸/產鹼}} + \underbrace{\beta_{\text{buf}} (\text{pH}_{\text{env}} - \text{pH})}_{\text{緩衝液平衡}}$$
-                $$\frac{\partial O_2}{\partial t} = \underbrace{D_{O_2} \nabla^2 O_2}_{\text{氧氣擴散}} - \underbrace{q_{O_2} \, \frac{c}{K_c + c} \frac{O_2}{K_{O_2} + O_2} \, b_{\text{tot}}}_{\text{好氧呼吸消耗}} + \underbrace{k_{La} (O_{2,\text{env}} - O_2)}_{\text{空氣溶氧補充}}$$
-              </div>
-            </div>
-
-            <div class="border-t border-slate-800/70 pt-2">
-              <div class="text-emerald-400 font-semibold mb-1">3. Cahn-Hilliard 化學勢 ($\mu_{\text{ch}}$) 與局部環境適應度 ($E$)：</div>
-              <div class="py-1">
-                $$\mu_{\text{ch}} = \underbrace{2\phi(1-\phi)(1-2\phi)}_{\text{雙井自由能導數 } f'(\phi)} - \underbrace{\kappa_{\text{ch}}\nabla^2\phi}_{\text{相界表面張力}}, \qquad E(x,y) = \underbrace{f_T(T)}_{\text{溫度}} \cdot \underbrace{f_{\text{pH}}\big(\text{pH}(x,y)\big)}_{\text{局部酸鹼}} \cdot \underbrace{f_{O_2}\big(O_2(x,y)\big)}_{\text{局部含氧}} \cdot \underbrace{f_H(H)}_{\text{濕度}}$$
-              </div>
-            </div>
-
-            <div class="border-t border-slate-800/70 pt-2">
-              <div class="text-teal-400 font-semibold mb-1">4. 營養鹽濃度場演化方程式 ($c$)：</div>
-              <div class="py-1">
-                $$\frac{\partial c}{\partial t} = \underbrace{D_c \nabla^2 c}_{\text{營養擴散}} - \underbrace{q\,\mu(c)\,E(x,y)\,b_{\text{tot}}}_{\text{環境加權消耗}} + \underbrace{s(1 - c)}_{\text{基質補充}}, \qquad \mu(c) = \frac{\mu_{\max}\,c}{K_c + c}$$
+                <div class="border-t border-slate-800/70 pt-2.5">
+                  <div class="text-amber-300/90 font-medium mb-1">2. 微環境場演化（養分、酸鹼、含氧）：</div>
+                  <div class="space-y-2">
+                    <div>
+                      <div class="text-teal-300/90 font-medium">養分濃度場 $c(x,y,t)$：</div>
+                      $$\frac{\partial c}{\partial t} = \underbrace{D_c\nabla^2c}_{\text{養分擴散}}
+                      - \underbrace{q\,\mu(c)\,E(x,y)\,b_{\text{tot}}}_{\text{菌落共同消耗}}
+                      + \underbrace{s(1-c)}_{\text{基質補充}}$$
+                    </div>
+                    <div>
+                      <div class="text-emerald-300/90 font-medium">酸鹼度場 $\text{pH}(x,y,t)$：</div>
+                      $$\frac{\partial(\text{pH})}{\partial t} = \underbrace{D_{\text{pH}}\nabla^2(\text{pH})}_{\text{離子擴散}}
+                      + \underbrace{\alpha_{\text{pH}}\frac{c}{K_c+c}b_{\text{tot}}}_{\text{代謝產酸/產鹼}}
+                      + \underbrace{\beta_{\text{buf}}(\text{pH}_{\text{env}}-\text{pH})}_{\text{緩衝液平衡}}$$
+                    </div>
+                    <div>
+                      <div class="text-sky-300/90 font-medium">含氧量場 $O_2(x,y,t)$：</div>
+                      $$\frac{\partial O_2}{\partial t} = \underbrace{D_{O_2}\nabla^2O_2}_{\text{氧氣擴散}}
+                      - \underbrace{q_{O_2}\frac{c}{K_c+c}\frac{O_2}{5+O_2}b_{\text{tot}}}_{\text{好氧呼吸消耗}}
+                      + \underbrace{k_{La}(O_{2,\text{env}}-O_2)}_{\text{空氣溶氧補充}}$$
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
