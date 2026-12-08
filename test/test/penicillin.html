@@ -3,10 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>現象二：盤尼西林對單一菌種的影響模擬器</title>
+  <title>現象二：盤尼西林．抑菌環</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="shared/tailwind-light-theme.js"></script>
   <link rel="stylesheet" href="shared/app.css" />
   <style>
     /* 盤尼西林頁專屬樣式；共用的版面與元件樣式在 shared/app.css */
+    .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .font-semibold { font-weight: 600; }
+    .text-slate-100 { color: var(--ink); }
+
     .strain-switch-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -312,10 +319,10 @@
       <div class="brand">
         <div>
           <div class="brand-title">
-            <span>現象二：盤尼西林對單一菌種的影響模擬器</span>
-            <span class="brand-tag">160×160 · 90mm · 9-pt Laplacian · FVM</span>
+            <span>現象二模擬器：盤尼西林</span>
+            <span class="brand-tag">金黃色葡萄球菌、大腸桿菌</span>
           </div>
-          <div class="brand-sub">雙菌種背景同步演算 · 內建基質擴散阻力非均勻平衡 · 邊緣生＝死平衡獨立菌落</div>
+          <div class="brand-sub">盤尼西林對單一菌種產生抑菌環之模擬</div>
         </div>
       </div>
 
@@ -356,32 +363,6 @@
               <option value="8">8×</option>
             </select>
           </div>
-        </div>
-
-        <div class="strain-switch-grid">
-          <button id="btnSelectSaureus" type="button" class="strain-card-btn active-saureus">
-            <div class="strain-top">
-              <span>金黃色葡萄球菌 (<i>S. aureus</i>)</span>
-              <span class="strain-badge badge-saureus">珊瑚紅 #fb7185 · MIC 0.12 µg/mL</span>
-            </div>
-            <div class="card-sub">無鞭毛球菌，形成清晰獨立圓球菌落；對盤尼西林高度敏感，產生明顯清亮抑菌圈。</div>
-            <div class="strain-live-row">
-              <span style="color: #680814;">ZOI: <strong id="cardZoiSaureus">6.0 mm</strong></span>
-              <span>B(t)/B(0): <strong id="cardRatioSaureus">100.0%</strong></span>
-            </div>
-          </button>
-
-          <button id="btnSelectEcoli" type="button" class="strain-card-btn">
-            <div class="strain-top">
-              <span>大腸桿菌 (<i>E. coli</i>)</span>
-              <span class="strain-badge badge-ecoli">亮藍色 #38bdf8 · MIC 24.0 µg/mL</span>
-            </div>
-            <div class="card-sub">具鞭毛泳動快，革蘭氏陰性外膜天然耐受盤尼西林，僅中心高濃度紙錠旁受限。</div>
-            <div class="strain-live-row">
-              <span style="color: #09577c;">ZOI: <strong id="cardZoiEcoli">6.0 mm</strong></span>
-              <span>B(t)/B(0): <strong id="cardRatioEcoli">100.0%</strong></span>
-            </div>
-          </button>
         </div>
       </div>
 
@@ -455,56 +436,6 @@
         </div>
       </div>
 
-      <!-- 3. 雙圖表列 -->
-      <div class="charts-grid">
-        <!-- 左圖表：雙菌種占比折線圖 / 出生 vs 死亡率 -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title"><span class="dot" style="background: var(--green);"></span><span id="chartATitle">雙菌種占比折線圖（相比初始量 B(t)/B(0)）</span></div>
-              <div class="card-sub" id="chartASub">同步對照大腸桿菌與金黃色葡萄球菌相對 100% 初始基線</div>
-            </div>
-            <div class="seg-group" role="group" aria-label="左圖表模式">
-              <button type="button" class="seg-btn active" data-ca="ratio">B(t)/B(0)</button>
-              <button type="button" class="seg-btn" data-ca="rates">出生 vs 死亡</button>
-            </div>
-          </div>
-
-          <div class="chart-legend-row" id="chartALegend">
-            <span style="color: var(--rose);">━━ S. aureus: <strong id="legRatioS">100.0%</strong></span>
-            <span style="color: var(--blue);">━━ E. coli: <strong id="legRatioE">100.0%</strong></span>
-            <span style="color: var(--faint);">┄ 100% 基線</span>
-          </div>
-
-          <div class="chart-wrap">
-            <canvas id="canvasRatio" class="chart-canvas"></canvas>
-          </div>
-        </div>
-
-        <!-- 右圖表：盤尼西林徑向濃度與菌種分布剖面圖 -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title"><span class="dot" style="background: var(--purple);"></span>盤尼西林徑向濃度與菌種分布剖面圖 (r = 0 → 45 mm)</div>
-              <div class="card-sub">盤尼西林非均勻徑向遞減曲線 P(r)、MIC 門檻與菌種平均密度 b(r)</div>
-            </div>
-            <div class="seg-group" role="group" aria-label="徑向圖尺度">
-              <button type="button" class="seg-btn active" data-radscale="linear">線性 Y</button>
-              <button type="button" class="seg-btn" data-radscale="log">對數 Y</button>
-            </div>
-          </div>
-
-          <div class="chart-legend-row">
-            <span style="color: var(--purple);">━━ P(r)</span>
-            <span id="radLegBac" style="color: var(--rose);">━━ b(r)</span>
-            <span style="color: #141618;">┄ MIC 門檻</span>
-          </div>
-
-          <div class="chart-wrap">
-            <canvas id="canvasRadial" class="chart-canvas"></canvas>
-          </div>
-        </div>
-      </div>
 
       <!-- 4. 時間演化快照列 -->
       <div class="card">
@@ -524,137 +455,216 @@
 
     <!-- 右側參數控制面板（390px） -->
     <aside class="sidebar">
+      <!-- 3. 雙圖表列 -->
+      <div class="card">
+        <div class="space-y-4">
+          <h3 class="text-sm font-semibold text-slate-100">狀態監測</h3>
+          <button id="btnSelectSaureus" type="button" class="strain-card-btn active-saureus">
+            <div class="strain-top">
+              <span>金黃色葡萄球菌 <i>S. aureus</i></span>
+              <span class="strain-badge badge-saureus">最小抑菌濃度 0.12 µg/mL</span>
+            </div>
+            <div class="card-sub">無鞭毛球菌，形成清晰獨立圓球菌落；對盤尼西林高度敏感，產生明顯清亮抑菌圈。</div>
+            <div class="strain-live-row">
+              <span style="color: #680814;">抑菌環半徑 <strong id="cardZoiSaureus">6.0 mm</strong></span>
+            </div>
+            <div class="strain-live-row">
+              <span style="color: #680814;">生長比例 B(t)/B(0): <strong id="cardRatioSaureus">100.0%</strong></span>
+            </div>
+          </button>
+
+          <button id="btnSelectEcoli" type="button" class="strain-card-btn">
+            <div class="strain-top">
+              <span>大腸桿菌 <i>E. coli</i></span>
+              <span class="strain-badge badge-ecoli">最小抑菌濃度 24.0 µg/mL</span>
+            </div>
+            <div class="card-sub">具鞭毛泳動快，革蘭氏陰性外膜天然耐受盤尼西林，僅中心高濃度紙錠旁受限。</div>
+            <div class="strain-live-row">
+              <span style="color: #09577c;">抑菌環半徑 <strong id="cardZoiEcoli">6.0 mm</strong></span>
+            </div>
+            <div class="strain-live-row">
+              <span style="color: #09577c;">生長比例 B(t)/B(0): <strong id="cardRatioEcoli">100.0%</strong></span>
+            </div>
+          </button>
+        
+          <!-- 左圖表：雙菌種占比折線圖 / 出生 vs 死亡率 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title"><span class="dot" style="background: var(--green);"></span><span id="chartATitle">雙菌種占比折線圖（相比初始量 B(t)/B(0)）</span></div>
+                <div class="card-sub" id="chartASub">同步對照大腸桿菌與金黃色葡萄球菌相對 100% 初始基線</div>
+              </div>
+              <div class="seg-group" role="group" aria-label="左圖表模式">
+                <button type="button" class="seg-btn active" data-ca="ratio">B(t)/B(0)</button>
+                <button type="button" class="seg-btn" data-ca="rates">出生 vs 死亡</button>
+              </div>
+            </div>
+
+            <div class="chart-legend-row" id="chartALegend">
+              <span style="color: var(--rose);">━━ S. aureus: <strong id="legRatioS">100.0%</strong></span>
+              <span style="color: var(--blue);">━━ E. coli: <strong id="legRatioE">100.0%</strong></span>
+              <span style="color: var(--faint);">┄ 100% 基線</span>
+            </div>
+
+            <div class="chart-wrap">
+              <canvas id="canvasRatio" class="chart-canvas"></canvas>
+            </div>
+          </div>
+
+          <!-- 右圖表：盤尼西林徑向濃度與菌種分布剖面圖 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title"><span class="dot" style="background: var(--purple);"></span>盤尼西林徑向濃度與菌種分布剖面圖 (r = 0 → 45 mm)</div>
+                <div class="card-sub">盤尼西林非均勻徑向遞減曲線 P(r)、MIC 門檻與菌種平均密度 b(r)</div>
+              </div>
+              <div class="seg-group" role="group" aria-label="徑向圖尺度">
+                <button type="button" class="seg-btn active" data-radscale="linear">線性 Y</button>
+                <button type="button" class="seg-btn" data-radscale="log">對數 Y</button>
+              </div>
+            </div>
+
+            <div class="chart-legend-row">
+              <span style="color: var(--purple);">━━ P(r)</span>
+              <span id="radLegBac" style="color: var(--rose);">━━ b(r)</span>
+              <span style="color: #141618;">┄ MIC 門檻</span>
+            </div>
+
+            <div class="chart-wrap">
+              <canvas id="canvasRadial" class="chart-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- 區塊一：盤尼西林參數（僅濃度與擴散係數） -->
       <div class="card">
-        <div class="param-group param-group-pen">
-          <div class="param-group-title">
-            <span>1. 盤尼西林參數</span>
-            <span style="font-family: var(--font-mono); font-size: 0.66rem; color: var(--purple);">6 mm 中心紙錠</span>
+        <div class="space-y-4">
+          <h3 class="text-sm font-semibold text-slate-100">參數調整</h3>
+          <div class="param-group param-group-pen">
+            <div class="param-group-title">
+              <span>盤尼西林參數</span>
+              <span style="font-family: var(--font-mono); font-size: 0.66rem; color: var(--purple);">6 mm 中心紙錠</span>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top"><label for="slP0">中心濃度 P<sub>0</sub> (µg/mL)</label><span id="valP0" class="slider-val">80</span></div>
+              <input id="slP0" type="range" min="0" max="250" step="1" value="80" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top"><label for="slDp">擴散係數 D<sub>p</sub> (mm²/h)</label><span id="valDp" class="slider-val">1.25</span></div>
+              <input id="slDp" type="range" min="0.10" max="3.00" step="0.05" value="1.25" />
+            </div>
+
+            <div class="note-box">內建基質擴散阻力，平衡時維持徑向遞減梯度</div>
           </div>
 
-          <div class="slider-item">
-            <div class="slider-top"><label for="slP0">盤尼西林中心濃度 P<sub>0</sub> (µg/mL)</label><span id="valP0" class="slider-val">80</span></div>
-            <input id="slP0" type="range" min="0" max="250" step="1" value="80" />
+          <div class="param-group param-group-env">
+            <div class="param-group-title">
+              <span>套用預設環境參數包</span>
+              <span id="activePackBadge" style="font-family: var(--font-mono); font-size: 0.66rem; color: var(--amber);">標準 37°C 培養</span>
+            </div>
+
+            <div id="presetList" class="preset-grid"></div>
+
+            <div class="row-flex" style="margin-bottom: 6px;">
+              <input id="inputPackName" type="text" class="text-input" placeholder="輸入自訂環境包名稱..." maxlength="28" />
+              <button id="btnSavePack" type="button" class="btn btn-sm btn-primary">儲存目前環境包</button>
+            </div>
+
+            <div id="customPackList" class="custom-list"></div>
+
+            <div class="row-flex" style="margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft);">
+              <button id="btnExportJson" type="button" class="btn btn-xs">匯出 JSON</button>
+              <button id="btnImportJson" type="button" class="btn btn-xs">匯入 JSON</button>
+              <input id="fileImportJson" type="file" accept=".json,application/json" style="display: none;" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top"><label for="slTemp">環境溫度 T (°C)</label><span id="valTemp" class="slider-val">37.0°C</span></div>
+              <input id="slTemp" type="range" min="15" max="50" step="0.5" value="37.0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slEnvPH">環境基準酸鹼 pH<sub>env</sub></label><span id="valEnvPH" class="slider-val">7.0</span></div>
+              <input id="slEnvPH" type="range" min="4.5" max="9.5" step="0.1" value="7.0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slEnvO2">環境含氧量 O<sub>2,env</sub> (%)</label><span id="valEnvO2" class="slider-val">21%</span></div>
+              <input id="slEnvO2" type="range" min="0" max="100" step="1" value="21" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slHum">環境濕度 H (%)</label><span id="valHum" class="slider-val">85%</span></div>
+              <input id="slHum" type="range" min="20" max="100" step="1" value="85" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slReplenish">基質營養補充率 s (h⁻¹)</label><span id="valReplenish" class="slider-val">0.18</span></div>
+              <input id="slReplenish" type="range" min="0.00" max="0.40" step="0.01" value="0.18" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slDc">營養擴散係數 D<sub>c</sub> (mm²/h)</label><span id="valDc" class="slider-val">1.40</span></div>
+              <input id="slDc" type="range" min="0.20" max="3.00" step="0.05" value="1.40" />
+            </div>
           </div>
 
-          <div class="slider-item">
-            <div class="slider-top"><label for="slDp">盤尼西林擴散係數 D<sub>p</sub> (mm²/h)</label><span id="valDp" class="slider-val">1.25</span></div>
-            <input id="slDp" type="range" min="0.10" max="3.00" step="0.05" value="1.25" />
-          </div>
+          <div class="param-group param-group-bac" id="bacParamGroup">
+            <div class="param-group-title">
+              <span id="bacEditTitle" style="color: var(--rose);">細菌參數 · 目前編輯：金黃色葡萄球菌</span>
+              <button id="btnResetSpecies" type="button" class="btn btn-xs">還原該菌種預設值</button>
+            </div>
 
-          <div class="note-box">內建基質擴散阻力，平衡時維持徑向遞減梯度</div>
-        </div>
-      </div>
+            <div class="fitness-grid">
+              <div class="fit-box"><span class="fit-label">總適應 E</span><span id="fitE" class="fit-val">0.80</span></div>
+              <div class="fit-box"><span class="fit-label">f_T</span><span id="fitT" class="fit-val">1.00</span></div>
+              <div class="fit-box"><span class="fit-label">f_H</span><span id="fitH" class="fit-val">0.98</span></div>
+              <div class="fit-box"><span class="fit-label">f_pH</span><span id="fitPH" class="fit-val">0.99</span></div>
+              <div class="fit-box"><span class="fit-label">f_O2</span><span id="fitO2" class="fit-val">0.81</span></div>
+            </div>
 
-      <!-- 區塊二：環境因子與環境參數打包 -->
-      <div class="card">
-        <div class="param-group param-group-env">
-          <div class="param-group-title">
-            <span>2. 環境因子與環境參數打包</span>
-            <span id="activePackBadge" style="font-family: var(--font-mono); font-size: 0.66rem; color: var(--amber);">標準 37°C 培養</span>
-          </div>
-
-          <div id="presetList" class="preset-grid"></div>
-
-          <div class="row-flex" style="margin-bottom: 6px;">
-            <input id="inputPackName" type="text" class="text-input" placeholder="輸入自訂環境包名稱..." maxlength="28" />
-            <button id="btnSavePack" type="button" class="btn btn-sm btn-primary">儲存目前環境包</button>
-          </div>
-
-          <div id="customPackList" class="custom-list"></div>
-
-          <div class="row-flex" style="margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft);">
-            <button id="btnExportJson" type="button" class="btn btn-xs">匯出 JSON</button>
-            <button id="btnImportJson" type="button" class="btn btn-xs">匯入 JSON</button>
-            <input id="fileImportJson" type="file" accept=".json,application/json" style="display: none;" />
-          </div>
-
-          <div class="slider-item">
-            <div class="slider-top"><label for="slTemp">環境溫度 T (°C)</label><span id="valTemp" class="slider-val">37.0°C</span></div>
-            <input id="slTemp" type="range" min="15" max="50" step="0.5" value="37.0" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slEnvPH">環境基準酸鹼 pH<sub>env</sub></label><span id="valEnvPH" class="slider-val">7.0</span></div>
-            <input id="slEnvPH" type="range" min="4.5" max="9.5" step="0.1" value="7.0" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slEnvO2">環境含氧量 O<sub>2,env</sub> (%)</label><span id="valEnvO2" class="slider-val">21%</span></div>
-            <input id="slEnvO2" type="range" min="0" max="100" step="1" value="21" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slHum">環境濕度 H (%)</label><span id="valHum" class="slider-val">85%</span></div>
-            <input id="slHum" type="range" min="20" max="100" step="1" value="85" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slReplenish">基質營養補充率 s (h⁻¹)</label><span id="valReplenish" class="slider-val">0.18</span></div>
-            <input id="slReplenish" type="range" min="0.00" max="0.40" step="0.01" value="0.18" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slDc">營養擴散係數 D<sub>c</sub> (mm²/h)</label><span id="valDc" class="slider-val">1.40</span></div>
-            <input id="slDc" type="range" min="0.20" max="3.00" step="0.05" value="1.40" />
-          </div>
-        </div>
-      </div>
-
-      <!-- 區塊三：細菌參數（動態連動目前選定菌種） -->
-      <div class="card">
-        <div class="param-group param-group-bac" id="bacParamGroup">
-          <div class="param-group-title">
-            <span id="bacEditTitle" style="color: var(--rose);">3. 細菌參數 · 目前編輯：金黃色葡萄球菌</span>
-            <button id="btnResetSpecies" type="button" class="btn btn-xs">還原該菌種預設值</button>
-          </div>
-
-          <div class="fitness-grid">
-            <div class="fit-box"><span class="fit-label">總適應 E</span><span id="fitE" class="fit-val">0.80</span></div>
-            <div class="fit-box"><span class="fit-label">f_T</span><span id="fitT" class="fit-val">1.00</span></div>
-            <div class="fit-box"><span class="fit-label">f_H</span><span id="fitH" class="fit-val">0.98</span></div>
-            <div class="fit-box"><span class="fit-label">f_pH</span><span id="fitPH" class="fit-val">0.99</span></div>
-            <div class="fit-box"><span class="fit-label">f_O2</span><span id="fitO2" class="fit-val">0.81</span></div>
-          </div>
-
-          <div class="slider-item">
-            <div class="slider-top"><label for="slMuMax">最大比生長率 μ<sub>max</sub> (h⁻¹)</label><span id="valMuMax" class="slider-val">0.95</span></div>
-            <input id="slMuMax" type="range" min="0.10" max="2.50" step="0.05" value="0.95" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slD0">基礎自然死亡率 d<sub>0</sub> (h⁻¹)</label><span id="valD0" class="slider-val">0.14</span></div>
-            <input id="slD0" type="range" min="0.00" max="0.50" step="0.01" value="0.14" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slDswim">泳動擴散係數 D<sub>swim</sub> (mm²/h)</label><span id="valDswim" class="slider-val">0.000</span></div>
-            <input id="slDswim" type="range" min="0.000" max="0.350" step="0.005" value="0.000" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slDpush">擁擠推擠係數 D<sub>push</sub> (mm²/h)</label><span id="valDpush" class="slider-val">0.028</span></div>
-            <input id="slDpush" type="range" min="0.000" max="0.120" step="0.002" value="0.028" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slChi">聚集趨化強度 χ</label><span id="valChi" class="slider-val">0.14</span></div>
-            <input id="slChi" type="range" min="0.00" max="0.50" step="0.01" value="0.14" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slMic">最小抑菌濃度 MIC (µg/mL)</label><span id="valMic" class="slider-val">0.12</span></div>
-            <input id="slMic" type="range" min="0.02" max="60.0" step="0.02" value="0.12" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slTopt">最適溫度 T<sub>opt</sub> (°C)</label><span id="valTopt" class="slider-val">37.0°C</span></div>
-            <input id="slTopt" type="range" min="20" max="45" step="0.5" value="37.0" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slPhOpt">最適酸鹼 pH<sub>opt</sub></label><span id="valPhOpt" class="slider-val">6.8</span></div>
-            <input id="slPhOpt" type="range" min="4.5" max="9.0" step="0.1" value="6.8" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slH50">最低濕度門檻 H<sub>50</sub> (%)</label><span id="valH50" class="slider-val">40%</span></div>
-            <input id="slH50" type="range" min="20" max="85" step="1" value="40" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slAlphaAcid">產酸速率 α<sub>acid</sub></label><span id="valAlphaAcid" class="slider-val">0.003</span></div>
-            <input id="slAlphaAcid" type="range" min="0.000" max="0.030" step="0.001" value="0.003" />
-          </div>
-          <div class="slider-item">
-            <div class="slider-top"><label for="slPw">代謝自我抑制強度 p<sub>W</sub></label><span id="valPw" class="slider-val">0.68</span></div>
-            <input id="slPw" type="range" min="0.00" max="1.50" step="0.02" value="0.68" />
+            <div class="slider-item">
+              <div class="slider-top"><label for="slMuMax">最大比生長率 μ<sub>max</sub> (h⁻¹)</label><span id="valMuMax" class="slider-val">0.95</span></div>
+              <input id="slMuMax" type="range" min="0.10" max="2.50" step="0.05" value="0.95" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slD0">基礎自然死亡率 d<sub>0</sub> (h⁻¹)</label><span id="valD0" class="slider-val">0.14</span></div>
+              <input id="slD0" type="range" min="0.00" max="0.50" step="0.01" value="0.14" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slDswim">泳動擴散係數 D<sub>swim</sub> (mm²/h)</label><span id="valDswim" class="slider-val">0.000</span></div>
+              <input id="slDswim" type="range" min="0.000" max="0.350" step="0.005" value="0.000" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slDpush">擁擠推擠係數 D<sub>push</sub> (mm²/h)</label><span id="valDpush" class="slider-val">0.028</span></div>
+              <input id="slDpush" type="range" min="0.000" max="0.120" step="0.002" value="0.028" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slChi">聚集趨化強度 χ</label><span id="valChi" class="slider-val">0.14</span></div>
+              <input id="slChi" type="range" min="0.00" max="0.50" step="0.01" value="0.14" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slMic">最小抑菌濃度 MIC (µg/mL)</label><span id="valMic" class="slider-val">0.12</span></div>
+              <input id="slMic" type="range" min="0.02" max="60.0" step="0.02" value="0.12" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slTopt">最適溫度 T<sub>opt</sub> (°C)</label><span id="valTopt" class="slider-val">37.0°C</span></div>
+              <input id="slTopt" type="range" min="20" max="45" step="0.5" value="37.0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slPhOpt">最適酸鹼 pH<sub>opt</sub></label><span id="valPhOpt" class="slider-val">6.8</span></div>
+              <input id="slPhOpt" type="range" min="4.5" max="9.0" step="0.1" value="6.8" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slH50">最低濕度門檻 H<sub>50</sub> (%)</label><span id="valH50" class="slider-val">40%</span></div>
+              <input id="slH50" type="range" min="20" max="85" step="1" value="40" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slAlphaAcid">產酸速率 α<sub>acid</sub></label><span id="valAlphaAcid" class="slider-val">0.003</span></div>
+              <input id="slAlphaAcid" type="range" min="0.000" max="0.030" step="0.001" value="0.003" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-top"><label for="slPw">代謝自我抑制強度 p<sub>W</sub></label><span id="valPw" class="slider-val">0.68</span></div>
+              <input id="slPw" type="range" min="0.00" max="1.50" step="0.02" value="0.68" />
+            </div>
           </div>
         </div>
       </div>
@@ -663,7 +673,7 @@
       <div class="card">
         <details class="eq-details">
           <summary>
-            <span>模型方程式與預設參數參考卡片</span>
+            <span>方程式</span>
             <span style="font-size: 0.7rem; color: var(--muted);">展開 / 收合 ▼</span>
           </summary>
           <div class="eq-body">
@@ -1936,7 +1946,7 @@
         el.leftDishTitle.textContent = `${sp.name} b(x, y, t)`;
         el.radLegBac.style.color = sp.color;
 
-        el.bacEditTitle.textContent = `3. 細菌參數 · 目前編輯：${sp.name}`;
+        el.bacEditTitle.textContent = `細菌參數 · 目前編輯：${sp.name}`;
         el.bacEditTitle.style.color = sp.color;
         el.bacParamGroup.style.borderColor = id === 'saureus' ? 'rgba(251, 113, 133, 0.5)' : 'rgba(56, 189, 248, 0.5)';
 
