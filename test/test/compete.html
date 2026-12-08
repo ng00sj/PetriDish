@@ -23,7 +23,7 @@
   <div class="header-inner">
     <div class="brand">
       <div class="brand-title"><span>大腸桿菌 × 乳酸桿菌</span><span class="brand-tag">簡化競爭生長模型</span></div>
-      <div class="brand-sub">調整兩菌生長與競爭能力，觀察族群如何隨時間改變。</div>
+      <div class="brand-sub">設定培養條件，並用滑鼠塗抹兩種菌的初始接種位置與菌量。</div>
     </div>
     <div class="header-metrics">
       <span class="metric-pill">t = <strong id="headTime">0.0</strong></span>
@@ -35,8 +35,8 @@
     <div class="card">
       <div class="stats">
         <div class="stat"><small>模擬時間</small><strong id="time" class="c-green">0.0</strong></div>
-        <div class="stat"><small>大腸桿菌相對量</small><strong id="nowE" class="c-blue">35</strong></div>
-        <div class="stat"><small>乳酸桿菌相對量</small><strong id="nowL" class="c-rose">25</strong></div>
+        <div class="stat"><small>大腸桿菌相對量</small><strong id="nowE" class="c-blue">0</strong></div>
+        <div class="stat"><small>乳酸桿菌相對量</small><strong id="nowL" class="c-rose">0</strong></div>
         <div class="stat"><small>目前 pH（估算）</small><strong id="nowPH" class="c-green">7.0</strong></div>
         <div class="stat"><small>剩餘營養</small><strong id="nowNutrient" class="c-green">100%</strong></div>
       </div>
@@ -47,6 +47,7 @@
           <div class="dish-title" style="justify-content:center;margin-bottom:8px">菌落網格分布</div>
           <div class="dish"><canvas id="dish" width="400" height="400"></canvas></div>
           <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>大腸桿菌</span><span><i class="dot" style="background:var(--rose)"></i>乳酸桿菌</span></div>
+          <p class="card-sub" style="text-align:center;margin-top:8px">選擇右側的接種菌種後，按住滑鼠左鍵並拖曳塗抹初始菌液。</p>
         </div>
         <div>
           <div class="dish-title" style="justify-content:center;margin-bottom:8px">營養基質分布（紅外線示意）</div>
@@ -73,7 +74,7 @@
         </div>
       </div>
       <p id="status" class="readout">調整條件後按「開始」，觀察菌落、營養分布與 pH 如何變化。</p>
-      <div class="model">依參考公式作簡化網格近似：生長率採 Monod 項 μ(c)=μmax·c/(Kc+c)，並乘上溫度、pH、氧氣及濕度適應度；營養在各網格中緩慢補充、擴散並被菌落消耗；乳酸桿菌產生的酸會擴散、衰減並形成局部 pH，抑制大腸桿菌。計算域與其他模擬器相同：160×160 格的圓形培養皿，培養皿外的格子不參與計算；細菌格子的深淺代表菌量，同一格可同時有兩菌，依各自菌量比例混合代表色。生長加入依時間步長縮放的隨機擾動。營養不足時菌量會衰減；初始接種點位於 X 軸圓心左右各半徑處。菌落擴散以簡化方式呈現，未完整求解 Cahn–Hilliard 偏微分方程。兩菌合計菌量上限為 1000，接近上限時生長會逐漸放慢。營養與 pH 網格皆由藍（低）至黃（高）；本模型供教學示意，不代表實驗測量。</div>
+      <div class="model">依參考公式作簡化網格近似：生長率採 Monod 項 μ(c)=μmax·c/(Kc+c)，並乘上溫度、pH、氧氣及濕度適應度；營養在各網格中緩慢補充、擴散並被菌落消耗；乳酸桿菌產生的酸會擴散、衰減並形成局部 pH，抑制大腸桿菌。計算域與其他模擬器相同：160×160 格的圓形培養皿，培養皿外的格子不參與計算；菌量越多，該菌代表色越亮；同一格若有兩菌，左右半格分別呈現兩菌各自的顏色深淺。生長加入依時間步長縮放的隨機擾動。營養不足時菌量會衰減；初始菌量與位置由使用者按住滑鼠左鍵拖曳塗抹設定。菌落擴散以簡化方式呈現，未完整求解 Cahn–Hilliard 偏微分方程。兩菌合計菌量上限為 1000，接近上限時生長會逐漸放慢。營養與 pH 網格皆由藍（低）至黃（高）；本模型供教學示意，不代表實驗測量。</div>
     </div>
   </section>
   <aside class="sidebar">
@@ -126,14 +127,21 @@
           </div>
         </div>
       </div>
-      <h3 class="group-title">初始菌量</h3>
+      <h3 class="group-title">初始接種塗抹</h3>
       <div class="control">
-        <div class="row"><label for="startE">大腸桿菌初始量</label><span class="val" id="startEval"></span></div>
-        <input id="startE" type="range" min="5" max="80" step="1" value="35">
+        <div class="row"><label for="paintSpecies">接種菌種</label><select id="paintSpecies" class="select-box"><option value="e">大腸桿菌</option><option value="l">乳酸桿菌</option></select></div>
       </div>
       <div class="control">
-        <div class="row"><label for="startL">乳酸桿菌初始量</label><span class="val" id="startLval"></span></div>
-        <input id="startL" type="range" min="5" max="80" step="1" value="25">
+        <div class="row"><label for="paintAmount">單次塗抹量</label><span class="val" id="paintAmountVal"></span></div>
+        <div class="hint">拖曳經過的格子會累積接種量</div>
+        <input id="paintAmount" type="range" min="0.05" max="0.80" step="0.05" value="0.25">
+      </div>
+      <div class="control">
+        <div class="row"><label for="paintRadius">塗抹筆刷半徑</label><span class="val" id="paintRadiusVal"></span></div>
+        <input id="paintRadius" type="range" min="1" max="12" step="1" value="4">
+      </div>
+      <div class="control">
+        <div class="row"><span>接種圖樣</span><button type="button" id="clearInoculum" class="btn">清除全部</button></div>
       </div>
       <div class="control">
         <div class="row"><label for="speed">模擬速度</label><select id="speed" class="select-box"><option value="0.25" selected>慢</option><option value="0.5">中</option><option value="1">快</option></select></div>
@@ -148,7 +156,7 @@
   <script>
     (() => {
       // ===== DOM 元素與畫布 =====
-      const ids = ['muE', 'muL', 'alpha', 'acid', 'temp', 'humidity', 'oxygen', 'nutrient', 'startE', 'startL'];
+      const ids = ['muE', 'muL', 'alpha', 'acid', 'temp', 'humidity', 'oxygen', 'nutrient'];
       const els = Object.fromEntries(ids.map(x => [x, document.getElementById(x)]));
       const canvas = document.getElementById('chart');
       const ctx = canvas.getContext('2d');
@@ -175,8 +183,10 @@
       const K_TOTAL = 1000;
 
       // ===== 模擬狀態 =====
-      let e;
-      let l;
+      let e = 0;
+      let l = 0;
+      let isPainting = false;
+      let lastPaintCell = null;
       let t = 0;
       let running = false;
       let history = [];
@@ -186,6 +196,8 @@
       let seed = 314159;
 
       const newField = () => new Float32Array(SIZE);
+      const inocE = newField();   // 使用者塗抹的初始菌量（每格密度 0~1）
+      const inocL = newField();
       const nutrients = newField();
       const bioE = newField();
       const bioL = newField();
@@ -213,28 +225,84 @@
         return seed / 4294967296;
       }
 
-      function seedBiomass(field, amount, centerOldX) {
-        const cxCell = HALF + (centerOldX - 24) * S;
-        const cyCell = HALF;
-        const radius = 6 * S;
-        const sigma = 3.5 * S;
-        const cells = [];
-        const weights = [];
-        let sum = 0;
-        for (let k = 0; k < dishIndices.length; k++) {
-          const i = dishIndices[k];
-          const dx = (i % N) - cxCell;
-          const dy = ((i / N) | 0) - cyCell;
-          const d2 = dx * dx + dy * dy;
-          if (d2 <= radius * radius) {
-            const w = Math.exp(-d2 / (2 * sigma * sigma));
-            cells.push(i);
-            weights.push(w);
-            sum += w;
+      // ===== 塗抹接種：在培養皿上按住滑鼠左鍵拖曳，累積各格的初始菌量 =====
+      function plateCellFromPointer(event) {
+        const rect = dish.getBoundingClientRect();
+        const gx = Math.floor((event.clientX - rect.left) / rect.width * N);
+        const gy = Math.floor((event.clientY - rect.top) / rect.height * N);
+        if (gx < 0 || gx >= N || gy < 0 || gy >= N || !mask[gy * N + gx])
+          return null;
+        return { x: gx, y: gy };
+      }
+
+      function paintDab(cx, cy) {
+        const field = document.getElementById('paintSpecies').value === 'e' ? inocE : inocL;
+        const radius = +document.getElementById('paintRadius').value;
+        const strength = val('paintAmount');
+        for (let y = cy - radius; y <= cy + radius; y++) {
+          for (let x = cx - radius; x <= cx + radius; x++) {
+            if (x < 0 || x >= N || y < 0 || y >= N || !mask[y * N + x])
+              continue;
+            const distance = Math.hypot(x - cx, y - cy);
+            if (distance > radius)
+              continue;
+            const i = y * N + x;
+            field[i] = Math.min(1, field[i] + strength * Math.max(.12, 1 - distance / (radius + 1)));
           }
         }
-        for (let m = 0; m < cells.length; m++)
-          field[cells[m]] = Math.min(1, (amount / CELL_AREA) * weights[m] / sum);
+      }
+
+      function paintPointer(event) {
+        const cell = plateCellFromPointer(event);
+        if (!cell) {
+          lastPaintCell = null;
+          return;
+        }
+        const stamps = new Set();
+        if (lastPaintCell) {
+          const dx = cell.x - lastPaintCell.x;
+          const dy = cell.y - lastPaintCell.y;
+          const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 2));
+          for (let k = 1; k <= steps; k++)
+            stamps.add(Math.round(lastPaintCell.y + dy * k / steps) * N + Math.round(lastPaintCell.x + dx * k / steps));
+        } else {
+          stamps.add(cell.y * N + cell.x);
+        }
+        for (const index of stamps)
+          paintDab(index % N, (index / N) | 0);
+        lastPaintCell = cell;
+        refreshInitialFromBrush();
+      }
+
+      // 塗抹出來的兩菌總量也受 K_TOTAL 上限限制
+      function loadInoculum() {
+        let total = 0;
+        for (let k = 0; k < dishIndices.length; k++)
+          total += inocE[dishIndices[k]] + inocL[dishIndices[k]];
+        total *= CELL_AREA;
+        if (total > K_TOTAL) {
+          const scale = K_TOTAL / total;
+          for (let k = 0; k < dishIndices.length; k++) {
+            inocE[dishIndices[k]] *= scale;
+            inocL[dishIndices[k]] *= scale;
+          }
+        }
+        bioE.set(inocE);
+        bioL.set(inocL);
+        e = 0;
+        l = 0;
+        for (let k = 0; k < dishIndices.length; k++) {
+          e += bioE[dishIndices[k]];
+          l += bioL[dishIndices[k]];
+        }
+        e *= CELL_AREA;
+        l *= CELL_AREA;
+      }
+
+      function refreshInitialFromBrush() {
+        loadInoculum();
+        history = [[e, l, pH()]];
+        update(true);
       }
 
       // ===== 營養場 =====
@@ -295,7 +363,7 @@
       boxSum(mask, blurCount);
 
       // ===== 工具函式 =====
-      const val = (id) => +els[id].value;
+      const val = (id) => +document.getElementById(id).value;
 
       const pH = () => {
         let sum = 0;
@@ -313,7 +381,9 @@
 
       function sync() {
         for (const id of ids)
-          document.getElementById(id + 'val').textContent = ['startE', 'startL', 'humidity', 'oxygen', 'nutrient'].includes(id) ? Math.round(val(id)) + '%' : id === 'temp' ? val(id) + ' °C' : val(id).toFixed(2);
+          document.getElementById(id + 'val').textContent = ['humidity', 'oxygen', 'nutrient'].includes(id) ? Math.round(val(id)) + '%' : id === 'temp' ? val(id) + ' °C' : val(id).toFixed(2);
+        document.getElementById('paintAmountVal').textContent = val('paintAmount').toFixed(2) + ' /格';
+        document.getElementById('paintRadiusVal').textContent = val('paintRadius') + ' 格';
       }
 
       // ===== 重設、更新畫面與模擬步進 =====
@@ -322,17 +392,12 @@
         cancelAnimationFrame(raf);
         lastRenderTime = 0;
         document.getElementById('toggle').textContent = '▶ 開始';
-        e = val('startE');
-        l = val('startL');
         t = 0;
         seed = 314159;
         oxygenField = val('oxygen');
-        bioE.fill(0);
-        bioL.fill(0);
         phField.fill(7);
         acidField.fill(0);
-        seedBiomass(bioE, e, 12);
-        seedBiomass(bioL, l, 36);
+        loadInoculum();
         initNutrients();
         history = [[e, l, pH()]];
         update(true);
@@ -341,12 +406,17 @@
       function update(redrawCharts = true) {
         document.getElementById('time').textContent = t.toFixed(1);
         document.getElementById('headTime').textContent = t.toFixed(1);
-        document.getElementById('nowE').textContent = Math.round(e);
-        document.getElementById('nowL').textContent = Math.round(l);
+        const fmt = (v) => v < .05 ? '0' : v < 10 ? v.toFixed(1) : String(Math.round(v));
+        document.getElementById('nowE').textContent = fmt(e);
+        document.getElementById('nowL').textContent = fmt(l);
         document.getElementById('nowPH').textContent = pH().toFixed(2);
         document.getElementById('nowNutrient').textContent = Math.min(100, Math.round(100 * nutrients.reduce((sum, v) => sum + v, 0) / Math.max(1, initialNutrientTotal))) + '%';
         let s = document.getElementById('status');
-        if (Math.max(e, l) < 2)
+        if (e + l < .01)
+          s.textContent = '先選擇接種菌種，按住培養皿上的滑鼠左鍵並拖曳，塗抹初始菌株。';
+        else if (t === 0 && !running)
+          s.textContent = '已塗抹初始菌株，可繼續塗抹或調整條件，再按「開始」。';
+        else if (Math.max(e, l) < 2)
           s.textContent = '兩菌族群都已大幅下降。可重設並調整環境條件。';
         else if (e > l * 1.3)
           s.textContent = '目前大腸桿菌相對占優勢。溫度、濕度與初始比例都會影響競爭結果。';
@@ -520,14 +590,14 @@
       }
 
       // 三張培養皿各有獨立的離屏畫布與 ImageData，徹底避免同一幀內 GPU 貼圖互相覆蓋閃爍
-      function createFieldBuffer() {
+      function createFieldBuffer(width = N) {
         const c = document.createElement('canvas');
-        c.width = N;
+        c.width = width;
         c.height = N;
         const g = c.getContext('2d', { willReadFrequently: true });
-        return { canvas: c, ctx: g, image: g.createImageData(N, N) };
+        return { canvas: c, ctx: g, image: g.createImageData(width, N) };
       }
-      const dishBuf = createFieldBuffer();
+      const dishBuf = createFieldBuffer(2 * N);   // 寬度 2N：每格左右各 1 像素
       const nutBuf = createFieldBuffer();
       const phBuf = createFieldBuffer();
 
@@ -551,25 +621,31 @@
         image.data[p + 3] = 255;
       }
 
-      // 菌落分布：藍 = 大腸桿菌、粉紅 = 乳酸桿菌，越濃越亮
+      // 菌落分布：藍 = 大腸桿菌、粉紅 = 乳酸桿菌，菌量越多代表色越亮；同格兩菌時左右半格各自上色
+      const DARK = [7, 16, 29];
+      const E_BASE = [30, 165, 255];
+      const L_BASE = [255, 55, 125];
+      function speciesColor(base, amount) {
+        const f = .18 + .82 * Math.sqrt(Math.min(1, amount));
+        return [0, 1, 2].map(c => Math.round(base[c] * f + DARK[c] * (1 - f)));
+      }
       function drawDish() {
-        dishBuf.image.data.fill(0);
-        const eColor = [18, 145, 255];
-        const lColor = [255, 38, 112];
+        const data = dishBuf.image.data;
+        data.fill(0);
+        const W = 2 * N;
         for (let k = 0; k < dishIndices.length; k++) {
           const i = dishIndices[k];
-          const eAmount = bioE[i];
-          const lAmount = bioL[i];
-          const amount = eAmount + lAmount;
-          if (amount <= .01)
+          const ePresent = bioE[i] > .005;
+          const lPresent = bioL[i] > .005;
+          if (!ePresent && !lPresent)
             continue;
-          const ratio = eAmount / amount;
-          const shade = .48 + .52 * Math.sqrt(Math.min(1, amount));
-          const p = i * 4;
-          dishBuf.image.data[p] = (eColor[0] * ratio + lColor[0] * (1 - ratio)) * shade;
-          dishBuf.image.data[p + 1] = (eColor[1] * ratio + lColor[1] * (1 - ratio)) * shade;
-          dishBuf.image.data[p + 2] = (eColor[2] * ratio + lColor[2] * (1 - ratio)) * shade;
-          dishBuf.image.data[p + 3] = 255;
+          const ec = ePresent ? speciesColor(E_BASE, bioE[i]) : null;
+          const lc = lPresent ? speciesColor(L_BASE, bioL[i]) : null;
+          const left = ec || lc;
+          const right = lc || ec;
+          const p = ((i / N | 0) * W + (i % N) * 2) * 4;
+          data[p] = left[0]; data[p + 1] = left[1]; data[p + 2] = left[2]; data[p + 3] = 255;
+          data[p + 4] = right[0]; data[p + 5] = right[1]; data[p + 6] = right[2]; data[p + 7] = 255;
         }
         paintDish(dctx, dishBuf, '#081320');
       }
@@ -603,6 +679,10 @@
       };
 
       document.getElementById('toggle').onclick = () => {
+        if (!running && e + l < .01) {
+          document.getElementById('status').textContent = '請先選擇菌種並在培養皿上按住滑鼠左鍵拖曳塗抹。';
+          return;
+        }
         running = !running;
         document.getElementById('toggle').textContent = running ? 'Ⅱ 暫停' : '▶ 繼續';
         if (running) {
@@ -621,8 +701,6 @@
         els.acid.value = 1.35;
         els.temp.value = 35;
         els.humidity.value = 82;
-        els.startE.value = 30;
-        els.startL.value = 45;
         sync();
         reset();
       };
@@ -631,6 +709,35 @@
         sync();
         reset();
       }));
+
+      document.getElementById('paintAmount').addEventListener('input', sync);
+      document.getElementById('paintRadius').addEventListener('input', sync);
+      dish.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0)
+          return;
+        event.preventDefault();
+        reset();
+        isPainting = true;
+        lastPaintCell = null;
+        dish.setPointerCapture(event.pointerId);
+        paintPointer(event);
+      });
+      dish.addEventListener('pointermove', (event) => {
+        if (isPainting)
+          paintPointer(event);
+      });
+      const stopPainting = () => {
+        isPainting = false;
+        lastPaintCell = null;
+      };
+      dish.addEventListener('pointerup', stopPainting);
+      dish.addEventListener('pointercancel', stopPainting);
+      dish.addEventListener('contextmenu', (event) => event.preventDefault());
+      document.getElementById('clearInoculum').onclick = () => {
+        inocE.fill(0);
+        inocL.fill(0);
+        reset();
+      };
 
       const handleChartResize = () => {
         resizeChart(canvas);
